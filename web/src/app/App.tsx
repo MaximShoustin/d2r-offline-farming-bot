@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleArrowUp, History, LayoutDashboard, Map, Settings, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
+import { Activity, CircleArrowUp, History, LayoutDashboard, Map, Settings, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
 import {
   applySelection, connectLiveEvents, consumeBootstrapToken,
   previewSelection, resumeQueue, startQueue, validateQueue, type LiveConnectionState,
@@ -9,6 +9,7 @@ import "./app.css";
 import { RouteFeature } from "../features/routes/RouteFeature";
 import { PickitFeature } from "../features/pickit/PickitFeature";
 import { HistoryFeature } from "../features/history/HistoryFeature";
+import { GameStateFeature } from "../features/game-state/GameStateFeature";
 import { SettingsFeature } from "../features/settings/SettingsFeature";
 import { ProvisioningFeature } from "../features/onboarding/ProvisioningFeature";
 import { OnboardingFeature } from "../features/onboarding/OnboardingFeature";
@@ -21,15 +22,19 @@ import { DashboardFeature } from "../features/dashboard/DashboardFeature";
 import { SessionSummaryDialog, sessionSummaryFromTransition } from "../features/dashboard/SessionSummaryDialog";
 import { AppSelectionProvider, useAppSelectionState } from "./AppSelectionContext";
 import { CharacterUnlock } from "../features/characters/CharacterUnlock";
-import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { presentApiError, presentDifficultyName, presentProblem, presentRunName } from "../i18n/presenters";
 const editableStates = new Set(["idle", "idle_in_game", "stopped_error"]);
+const browserLaunch: { started_at: string; id?: string } = {
+  started_at: new Date(performance.timeOrigin).toISOString(),
+  id: globalThis.crypto?.randomUUID?.(),
+};
 const navigation = [
   { target: "dashboard", icon: LayoutDashboard },
   { target: "routes", icon: Map },
   { target: "pickit", icon: SlidersHorizontal },
   { target: "history", icon: History },
+  { target: "game-state", icon: Activity },
   { target: "settings", icon: Settings },
 ] as const;
 
@@ -57,13 +62,21 @@ function CoreApp() {
   const [onboardingStep, setOnboardingStep] = useState(() => readOnboardingResumeStep(8));
   const [target, setTarget] = useState<AppTarget>(() => targetFromHash(window.location.hash));
   const [status, setStatus] = useState<StatusDTO | null>(null);
+  const [launch, setLaunch] = useState(browserLaunch);
+  useEffect(() => {
+    let active = true;
+    void window.d2rDesktop?.getAppInfo?.()?.then((info) => {
+      if (active && info.launch) setLaunch(info.launch);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [catalog, setCatalog] = useState<CatalogDTO | null>(null);
   const [operatorSettings, setOperatorSettings] = useState<OperatorSettingsDTO | null>(null);
   const [selectionRuns, setSelectionRuns] = useState<RunCatalogEntry[] | null>(null);
   const [routeWorkflow, setRouteWorkflow] = useState<RouteWorkflowDTO | null>(null);
   const [desktopSettings, setDesktopSettings] = useState<DesktopSettingsView | null>(() => window.d2rDesktop?.getDesktopSettings
     ? null
-    : { schema_version: 3, language: "de", autostart: false, onboarding_completed: true });
+    : { schema_version: 3, language: "en", autostart: false, onboarding_completed: true });
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [connection, setConnection] = useState<LiveConnectionState>("connecting");
   const [applying, setApplying] = useState(false);
@@ -135,7 +148,7 @@ function CoreApp() {
       setDesktopSettings(settings);
       if (!settings.onboarding_completed) setOnboardingOpen(true);
     }).catch(() => {
-      if (active) setDesktopSettings({ schema_version: 3, language: "de", autostart: false, onboarding_completed: true });
+      if (active) setDesktopSettings({ schema_version: 3, language: "en", autostart: false, onboarding_completed: true });
     });
     return () => { active = false; };
   }, [t]);
@@ -395,10 +408,16 @@ function CoreApp() {
     <AppSelectionProvider value={appSelection}>
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
-          <img src="./portal-mark.png" alt="" width="46" height="46" />
-          <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
-        </a>
+        <div className="sidebar-header">
+          <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
+            <img src="./portal-mark.png" alt="" width="46" height="46" />
+            <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
+          </a>
+          <div className="sidebar-version">
+            <strong>{t("sidebar.version", { version: status?.app_version ?? "–" })}</strong>
+            <time dateTime={launch.started_at} title={launch.id}>{launch.started_at.replace("T", " ").replace("Z", " UTC")}</time>
+          </div>
+        </div>
         <nav className="main-navigation" aria-label={t("sidebar.mainNavigation")}>
           {navigation.map(({ target: itemTarget, icon: Icon }) => <a key={itemTarget} href={`#${itemTarget}`} aria-current={target === itemTarget ? "page" : undefined}><Icon aria-hidden="true" size={19} /><span>{t(`navigation.${itemTarget}`)}</span></a>)}
         </nav>
@@ -419,10 +438,8 @@ function CoreApp() {
           onChanged={async () => { await refreshAfterCommand(); setUnlockRevision((revision) => revision + 1); }}
           onConfigure={(name) => { selectCharacter(name, storedCharacterSettings(operatorSettings, catalog, name)?.last_difficulty); window.location.hash = "settings"; }} />}
         <div className="sidebar-meta">
-          <LanguageSwitcher />
           <StatusBadge tone={connection === "connected" ? "success" : "danger"} icon={connection === "connected" ? Wifi : WifiOff}>{t(connection === "connected" ? "sidebar.connected" : connection === "connecting" ? "sidebar.connecting" : "sidebar.disconnected")}</StatusBadge>
           {updateAvailable && <a href="#settings" aria-label={t("sidebar.updateAvailableAria")}><StatusBadge tone="warning" icon={CircleArrowUp}>{t("sidebar.updateAvailable")}</StatusBadge></a>}
-          <small>{t("sidebar.version", { version: status?.app_version ?? "–" })}</small>
         </div>
       </aside>
 
@@ -469,6 +486,7 @@ function CoreApp() {
         {target === "routes" && <>{liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
         {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
         {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
+        {target === "game-state" && <GameStateFeature status={status} />}
         {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
         </>}
       </main>

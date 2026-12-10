@@ -36,7 +36,7 @@ func TestNewCharacterWorkflowRuntimeUsesSelectedCharacterLoadout(t *testing.T) {
 	cfg.DataRoot = root
 	cfg.Session.Character = "MrHammer"
 	resolver := NewCharacterLoadoutResolver(store, cfg.Profiles, replacement.Input)
-	runtime, err := NewCharacterWorkflowRuntime(cfg, resolver, "MrBones")
+	runtime, err := NewCharacterWorkflowRuntime(cfg, resolver, "MrBones", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestNewCharacterWorkflowRuntimeAllowsHammerdinWithoutCountessPickit(t *test
 	cfg.DataRoot = root
 	cfg.Session.Character = "MrBones"
 	resolver := NewCharacterLoadoutResolver(store, cfg.Profiles, replacement.Input)
-	runtime, err := NewCharacterWorkflowRuntime(cfg, resolver, "MrHammer")
+	runtime, err := NewCharacterWorkflowRuntime(cfg, resolver, "MrHammer", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

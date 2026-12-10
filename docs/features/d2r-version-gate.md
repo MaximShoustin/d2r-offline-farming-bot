@@ -48,6 +48,8 @@ Vor `compatible` werden nicht ausgeführt:
 
 Read-only Prozessdiagnose, Status, Routenbibliothek, Historie und Einstellungen bleiben erreichbar. Pause, Stop-after-run und Emergency Stop bleiben als reine Safety-Intents für einen bereits laufenden Supervisor zulässig.
 
+Der Spielzustand darf für D2R `3.4.95032` ein separat geprüftes Leseprofil verwenden. Dieses Profil ändert den Kompatibilitätsstatus nicht und liefert keine Daten an Supervisor- oder Input-Entscheidungen.
+
 Das API-Statusobjekt enthält `app_version`, `core_version` und die vollständige pfadfreie `compatibility`-Projektion. Änderungen werden als begrenztes SSE-Ereignis `compatibility_changed` publiziert.
 
 ## Administrator-Neustart

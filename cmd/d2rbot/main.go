@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -28,6 +29,7 @@ func main() {
 	defaultConfig := filepath.Join("configs", "config.yaml")
 	configPath := flag.String("config", defaultConfig, "path to YAML config file")
 	dataRoot := flag.String("data-root", "", "absolute installed data root; loads configs/config.yaml below it")
+	webOnly := flag.Bool("web-only", false, "serve the browser UI without connecting to D2R")
 	provisionDataRoot := flag.Bool("provision-data-root", false, "provision an installed data root and exit without starting the runtime")
 	defaultsRoot := flag.String("defaults-root", "", "absolute read-only default bundle used with --provision-data-root")
 	importRoot := flag.String("import-root", "", "absolute existing data root imported with --provision-data-root")
@@ -70,6 +72,10 @@ func main() {
 	desktopHandshakePipe := flag.String("desktop-handshake-pipe", "", "private one-shot Electron handshake pipe")
 	flag.Parse()
 
+	if *webOnly && (*desktopHandshakePipe != "" || *provisionDataRoot || *showVersion) {
+		fmt.Fprintln(os.Stderr, "error: --web-only is mutually exclusive with desktop handshake, provisioning, and version modes")
+		os.Exit(1)
+	}
 	if *showVersion {
 		fmt.Printf("d2rbot %s (%s)\n", version.Version, version.Commit)
 		return
@@ -92,7 +98,7 @@ func main() {
 	}
 
 	opts := app.Options{
-		Desktop:                 *desktopHandshakePipe != "",
+		Desktop:                 *desktopHandshakePipe != "" || *webOnly,
 		DesktopHandshakePipe:    *desktopHandshakePipe,
 		Probe:                   *probe,
 		Verbose:                 *verbose,
@@ -194,7 +200,7 @@ func runWithDataRoot(configPath, dataRoot string, opts app.Options) error {
 	var loadoutResolver *app.CharacterLoadoutResolver
 	var dataRootLock *app.DataRootLock
 	if dataRoot != "" {
-		if opts.DesktopHandshakePipe != "" {
+		if opts.Desktop {
 			dataRootLock, err = app.AcquireDataRootLock(dataRoot)
 			if err != nil {
 				return err
@@ -228,6 +234,10 @@ func runWithDataRoot(configPath, dataRoot string, opts app.Options) error {
 	}
 	if validationErr := validateDesktopMode(opts); validationErr != nil {
 		return validationErr
+	}
+	if opts.Desktop && opts.DesktopHandshakePipe == "" {
+		// Browser-only mode never constructs a game runtime or wires game actions.
+		return runDesktopAPI(cfg, nil, operatorSettings, loadoutResolver, "")
 	}
 	if opts.SessionInspect {
 		plan, planErr := app.ResolveSessionPlan(cfg, opts)
@@ -270,6 +280,9 @@ func runWithDataRoot(configPath, dataRoot string, opts app.Options) error {
 		return app.RunConfiguredQueue(cfg, loadoutResolver)
 	}
 
+	if opts.Desktop {
+		opts.GameFeed = &app.GameFeed{}
+	}
 	rt, err := app.New(cfg, opts)
 	if err != nil {
 		return err
@@ -359,9 +372,6 @@ func validateReplayMode(opts app.Options, dataRoot string) error {
 }
 
 func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.OperatorSettingsStore, loadoutResolver *app.CharacterLoadoutResolver, desktopHandshakePipe string) error {
-	if desktopHandshakePipe == "" {
-		return fmt.Errorf("desktop mode requires a private handshake pipe")
-	}
 	assets, err := apiui.FS()
 	if err != nil {
 		return err
@@ -372,18 +382,36 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 	if err != nil {
 		return err
 	}
-	if settingsBindErr := backend.SetOperatorSettingsStore(operatorSettings); settingsBindErr != nil {
-		return settingsBindErr
+	if operatorSettings != nil {
+		if err := backend.SetOperatorSettingsStore(operatorSettings); err != nil {
+			return err
+		}
 	}
 	backend.SetLoadoutResolver(loadoutResolver)
-	backend.Update(rt.CurrentUIStatus(""), app.SupervisorSnapshot{State: app.SupervisorStateIdle})
-	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: rt.Log, Events: publisher})
+	logger := slog.Default()
+	var feed *app.GameFeed
+	if rt != nil {
+		logger = rt.Log
+		feed = rt.Options.GameFeed
+		backend.Update(rt.CurrentUIStatus(""), app.SupervisorSnapshot{State: app.SupervisorStateIdle})
+	}
+	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: logger, Events: publisher, GameFeed: feed})
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	backend.StartHistoryMaintenance(ctx)
+	if rt == nil {
+		if err := server.Start(); err != nil {
+			return err
+		}
+		fmt.Println(server.BootstrapURL())
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return server.Shutdown(shutdownCtx)
+	}
 	var monitorMu sync.Mutex
 	var monitorCancel context.CancelFunc
 	var monitorDone chan error
@@ -417,6 +445,7 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 		return err
 	}
 	queueRunner.SetLoadoutResolver(loadoutResolver)
+	queueRunner.SetGameFeed(feed)
 	supervisor, err := app.NewSessionSupervisor(queueRunner)
 	if err != nil {
 		return err
@@ -486,7 +515,7 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 			if request.Character == "" || request.Difficulty == "" {
 				return fmt.Errorf("vor der Aufnahme muss Charakter und Schwierigkeit bestätigt sein")
 			}
-			workflowRuntime, err := app.NewCharacterWorkflowRuntime(cfg, loadoutResolver, request.Character)
+			workflowRuntime, err := app.NewCharacterWorkflowRuntime(cfg, loadoutResolver, request.Character, feed)
 			if err != nil {
 				return err
 			}
@@ -504,7 +533,7 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 			if request.Character == "" {
 				return fmt.Errorf("für den Routentest fehlt der Charakter des Entwurfs")
 			}
-			workflowRuntime, err := app.NewCharacterWorkflowRuntime(cfg, loadoutResolver, request.Character)
+			workflowRuntime, err := app.NewCharacterWorkflowRuntime(cfg, loadoutResolver, request.Character, feed)
 			if err != nil {
 				return err
 			}

@@ -4,19 +4,19 @@ test("Routenzweck bleibt vor der Aufnahme auf Desktop und schmalen Ansichten sic
   await mockRoutes(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#dashboard");
-  await page.getByRole("link", { name: "Routen" }).click();
-  await page.getByRole("button", { name: "Route aufnehmen" }).click();
+  await page.getByRole("link", { name: "Routes" }).click();
+  await page.getByRole("button", { name: "Record route" }).click();
 
-  const countessPurpose = page.getByRole("note", { name: "Geeignet für Gräfin" });
-  await expect(countessPurpose).toContainText("Schlüssel des Terrors");
-  await expect(countessPurpose).toContainText("Runen");
-  await expect(countessPurpose.getByRole("link", { name: "Pickit konfigurieren" })).toHaveAttribute("href", "#pickit");
+  const countessPurpose = page.getByRole("note", { name: "Suitable for Countess" });
+  await expect(countessPurpose).toContainText("Key of Terror");
+  await expect(countessPurpose).toContainText("Runes");
+  await expect(countessPurpose.getByRole("link", { name: "Configure Pickit" })).toHaveAttribute("href", "#pickit");
   await page.screenshot({ path: "../.tmp/route-purpose-1440x900.png", fullPage: true });
 
-  await page.getByRole("button", { name: /^Kuhlevel/ }).click();
+  await page.getByRole("button", { name: /^Cow Level/ }).click();
   await page.setViewportSize({ width: 760, height: 800 });
-  const cowPurpose = page.getByRole("note", { name: "Geeignet für Kuhlevel" });
-  for (const label of ["Weiße Rohlinge", "Gesockelte Rohlinge", "Edelsteine", "Erfahrung"]) await expect(cowPurpose).toContainText(label);
+  const cowPurpose = page.getByRole("note", { name: "Suitable for Cow Level" });
+  for (const label of ["White bases", "Socketed bases", "Gems", "Experience"]) await expect(cowPurpose).toContainText(label);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "../.tmp/route-purpose-cows-760x800.png", fullPage: true });
 });

@@ -44,6 +44,8 @@ type Config struct {
 	Assets  fs.FS
 	Logger  *slog.Logger
 	Events  *telemetry.LivePublisher
+	// GameFeed supplies the desktop's local diagnostic observations.
+	GameFeed *app.GameFeed
 }
 
 type routeBackend interface {
@@ -85,6 +87,7 @@ type Server struct {
 	logger     *slog.Logger
 	assets     fs.FS
 	events     *telemetry.LivePublisher
+	gameFeed   *app.GameFeed
 	listener   net.Listener
 	httpServer *http.Server
 	token      string
@@ -109,7 +112,7 @@ func New(config Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{backend: config.Backend, logger: config.Logger, assets: config.Assets, events: config.Events, token: token}, nil
+	return &Server{backend: config.Backend, logger: config.Logger, assets: config.Assets, events: config.Events, gameFeed: config.GameFeed, token: token}, nil
 }
 
 // Start binds exclusively to an ephemeral IPv4 loopback port and serves until shutdown.
@@ -166,6 +169,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/status", s.handleStatus)
+	mux.HandleFunc("/api/v1/game-feed", s.handleGameFeed)
 	mux.HandleFunc("/api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("/api/v1/runs", s.handleRunAvailabilities)
 	mux.HandleFunc("/api/v1/pickit/catalog", s.handlePickitCatalog)
@@ -1055,6 +1059,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	status := s.backend.Status()
 	status.SchemaVersion = schemaVersion
 	s.writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleGameFeed(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodGet, s) {
+		return
+	}
+	if r.Header.Get(controlTokenHeader) != s.token {
+		s.writeError(w, http.StatusUnauthorized, "request_unauthorized", requestIDFrom(r), nil)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.gameFeed.View())
 }
 
 func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {

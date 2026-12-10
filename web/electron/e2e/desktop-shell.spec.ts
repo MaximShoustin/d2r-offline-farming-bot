@@ -19,9 +19,9 @@ test("lädt genau ein sandboxed Fenster und blockiert Navigation, Fenster und zw
     await expect.poll(() => app.windows().length).toBe(1);
     expect(await page.evaluate(() => ({ process: typeof process, require: typeof require, bridge: Object.keys((window as unknown as { d2rDesktop: object }).d2rDesktop ?? {}).sort() }))).toEqual({ process: "undefined", require: "undefined", bridge: ["checkForUpdates", "chooseImportRoot", "getAppInfo", "getDesktopSettings", "getProvisioningState", "getUpdateStatus", "onNavigate", "onUpdateStatus", "openReleasePage", "provision", "restartAsAdministrator", "restartCore", "revealDiagnosticBundle", "showWindow", "updateDesktopSettings"] });
     await expect(page.evaluate(() => (window as unknown as { d2rDesktop: { restartAsAdministrator(): Promise<void> } }).d2rDesktop.restartAsAdministrator())).rejects.toThrow("nicht nachgewiesen");
-    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { getDesktopSettings(): Promise<unknown> } }).d2rDesktop.getDesktopSettings())).toEqual({ schema_version: 3, language: "de", autostart: false, onboarding_completed: false });
-    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { updateDesktopSettings(value: unknown): Promise<unknown> } }).d2rDesktop.updateDesktopSettings({ autostart: true, onboarding_completed: true }))).toEqual({ schema_version: 3, language: "de", autostart: true, onboarding_completed: true });
-    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { updateDesktopSettings(value: unknown): Promise<unknown> } }).d2rDesktop.updateDesktopSettings({ selected_character: "MrBones", selected_difficulty: "nightmare" }))).toEqual({ schema_version: 3, language: "de", autostart: true, onboarding_completed: true, selected_character: "MrBones", selected_difficulty: "nightmare" });
+    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { getDesktopSettings(): Promise<unknown> } }).d2rDesktop.getDesktopSettings())).toEqual({ schema_version: 3, language: "en", autostart: false, onboarding_completed: false });
+    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { updateDesktopSettings(value: unknown): Promise<unknown> } }).d2rDesktop.updateDesktopSettings({ autostart: true, onboarding_completed: true }))).toEqual({ schema_version: 3, language: "en", autostart: true, onboarding_completed: true });
+    expect(await page.evaluate(() => (window as unknown as { d2rDesktop: { updateDesktopSettings(value: unknown): Promise<unknown> } }).d2rDesktop.updateDesktopSettings({ selected_character: "MrBones", selected_difficulty: "nightmare" }))).toEqual({ schema_version: 3, language: "en", autostart: true, onboarding_completed: true, selected_character: "MrBones", selected_difficulty: "nightmare" });
     await expect(page.evaluate(() => (window as unknown as { d2rDesktop: { updateDesktopSettings(value: unknown): Promise<unknown> } }).d2rDesktop.updateDesktopSettings({ autostart: true, onboarding_completed: true, input_enabled: true }))).rejects.toThrow("Unbekanntes");
 
     const original = page.url();
@@ -35,7 +35,7 @@ test("lädt genau ein sandboxed Fenster und blockiert Navigation, Fenster und zw
     expect(exitCode).toBe(0);
     await expect.poll(() => app.windows().length).toBe(1);
     expect(await page.evaluate(() => fetch("/api/test/commands").then((response) => response.json()))).toMatchObject({ count: 0 });
-    expect(JSON.parse(await readFile(join(root, "desktop-settings.json"), "utf8"))).toMatchObject({ schema_version: 3, language: "de", autostart: true, onboarding_completed: true, selected_character: "MrBones", selected_difficulty: "nightmare" });
+    expect(JSON.parse(await readFile(join(root, "desktop-settings.json"), "utf8"))).toMatchObject({ schema_version: 3, language: "en", autostart: true, onboarding_completed: true, selected_character: "MrBones", selected_difficulty: "nightmare" });
   } finally {
     await close(launched);
   }
@@ -49,10 +49,10 @@ test("frischer Root zeigt dieselbe React-App vor dem produktiven Core", async ()
   const app = await electron.launch({ args: [main, "--data-root", root, "--fake-core", fakeCore, "--fake-core-mode", "valid", "--defaults-root", defaults] });
   const page = await app.firstWindow();
   try {
-    await expect(page.getByRole("heading", { name: "Datenbasis einrichten" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set up data" })).toBeVisible();
     expect(await page.evaluate(() => typeof process)).toBe("undefined");
     await expect(access(root)).rejects.toMatchObject({ code: "ENOENT" });
-    await page.getByRole("button", { name: "Neuen Datenroot anlegen" }).click();
+    await page.getByRole("button", { name: "Create new data root" }).click();
     await expect(page.getByRole("heading", { name: "Fake-Core-Snapshot" })).toBeVisible();
     expect(await readFile(join(root, "configs", "config.yaml"), "utf8")).toContain("fake");
   } finally {
@@ -75,18 +75,18 @@ test("Import übernimmt den abgeschlossenen Onboarding-Zustand vor dem produktiv
   const app = await electron.launch({ args: [main, "--data-root", root, "--fake-core", fakeCore, "--fake-core-mode", "valid"] });
   const page = await app.firstWindow();
   try {
-    await expect(page.getByRole("heading", { name: "Datenbasis einrichten" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set up data" })).toBeVisible();
     await app.evaluate(({ dialog }, selectedRoot) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [selectedRoot], bookmarks: [] });
     }, importRoot);
-    await page.getByRole("button", { name: "Bestehenden Datenroot auswählen" }).click();
-    await page.getByRole("button", { name: "Ausgewählten Datenroot importieren" }).click();
+    await page.getByRole("button", { name: "Choose existing data root" }).click();
+    await page.getByRole("button", { name: "Import selected data root" }).click();
     await expect(page.getByRole("heading", { name: "Fake-Core-Snapshot" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => (
       window as unknown as { d2rDesktop: { getDesktopSettings(): Promise<unknown> } }
     ).d2rDesktop.getDesktopSettings())).toEqual({
       schema_version: 3,
-      language: "de",
+      language: "en",
       autostart: false,
       onboarding_completed: true,
     });
@@ -104,7 +104,7 @@ for (const [mode, expectedReason, timeout] of [
   test(`${mode} Handshake endet in lokaler Recovery`, async () => {
     const launched = await launch(mode, timeout);
     try {
-      await expect(launched.page.getByRole("heading", { name: "Core-Wiederherstellung erforderlich" })).toBeVisible();
+      await expect(launched.page.getByRole("heading", { name: "Core recovery required" })).toBeVisible();
       await expect.poll(() => launched.page.locator("body").getAttribute("data-reason")).toBe(expectedReason);
       await expect.poll(() => launched.app.windows().length).toBe(1);
     } finally {
@@ -116,7 +116,7 @@ for (const [mode, expectedReason, timeout] of [
 test("inaktiver Core-Exit startet genau einmal neu", async () => {
   const launched = await launch("exit-idle");
   try {
-    await expect(launched.page.getByRole("heading", { name: "Core-Wiederherstellung erforderlich" })).toBeVisible({ timeout: 8_000 });
+    await expect(launched.page.getByRole("heading", { name: "Core recovery required" })).toBeVisible({ timeout: 8_000 });
     await expect.poll(() => launched.page.locator("body").getAttribute("data-restarts")).toBe("1");
   } finally {
     await close(launched);
@@ -126,7 +126,7 @@ test("inaktiver Core-Exit startet genau einmal neu", async () => {
 test("aktiver Core-Exit bleibt ohne Neustart fail-closed", async () => {
   const launched = await launch("exit-active");
   try {
-    await expect(launched.page.getByRole("heading", { name: "Core-Wiederherstellung erforderlich" })).toBeVisible();
+    await expect(launched.page.getByRole("heading", { name: "Core recovery required" })).toBeVisible();
     await expect.poll(() => launched.page.locator("body").getAttribute("data-restarts")).toBe("0");
     await expect.poll(() => launched.page.locator("body").getAttribute("data-reason")).toBe("core_recovery_required");
   } finally {

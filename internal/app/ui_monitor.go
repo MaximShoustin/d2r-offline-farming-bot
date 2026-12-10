@@ -4,7 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/memory"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/tasks"
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
 
 // UIStatusSnapshot is the immutable read-only runtime projection consumed by
@@ -117,7 +119,7 @@ func (rt *Runtime) RunUIMonitor(ctx context.Context, publish func(UIStatusSnapsh
 			return nil
 		case <-ticker.C:
 			lastError := ""
-			if err := rt.runTick(ctx, state); err != nil && ctx.Err() == nil {
+			if err := rt.runTickWithMode(ctx, state, runTickModeUIMonitor); err != nil && ctx.Err() == nil {
 				lastError = err.Error()
 				state.attachWaitStarted = time.Now()
 				rt.Log.Warn("UI read-only monitor tick failed", "error", err)
@@ -125,4 +127,23 @@ func (rt *Runtime) RunUIMonitor(ctx context.Context, publish func(UIStatusSnapsh
 			publish(rt.CurrentUIStatus(lastError))
 		}
 	}
+}
+
+func (rt *Runtime) pollGameFeedDiagnostic(state *runState, version string) {
+	feed := rt.Options.GameFeed
+	if feed == nil {
+		return
+	}
+	if state.gameFeedProbe == nil {
+		state.gameFeedProbe = memory.NewGameFeedProbe(rt.Memory, version)
+		if state.gameFeedProbe == nil {
+			return
+		}
+	}
+	// Keep the diagnostic world out of supervisor and input decisions.
+	snapshot := state.gameFeedProbe.Snapshot()
+	feed.observeSnapshot(snapshot)
+	current := world.FromSnapshot(snapshot)
+	feed.observeWorld(state.gameFeedPrevious, current)
+	state.gameFeedPrevious = current
 }

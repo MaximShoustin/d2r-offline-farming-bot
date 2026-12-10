@@ -16,9 +16,25 @@ Abschnitt 15.6 verbindet die Core-autoritären Operator-Einstellungen mit der in
 
 ## Funktionalität
 
+Unter dem App-Namen in der Seitenleiste stehen die Version und die Startzeit in UTC mit Millisekunden. Beim Zeigen auf die Startzeit erscheint die Kennung des Starts. In der Desktop-App bleibt sie bei einem Neustart des Go-Prozesses bestehen, bis Electron neu gestartet wird.
+
+### Browserbetrieb ohne D2R
+
+Im Repository startet `go run ./cmd/d2rbot --web-only` die eingebettete Web-Oberfläche mit `configs/config.yaml`. Die Konsole gibt eine einmalige Startadresse aus. Diese Adresse im Browser öffnen und den Server mit Strg+C beenden.
+
+Der Go-Server ist nur auf diesem Rechner erreichbar. Er startet weder die D2R-Prozessüberwachung noch Spielaktionen. Für einen vorhandenen installierten Datenordner kann zusätzlich `--data-root <absoluter Pfad>` angegeben werden.
+
+### Spielzustand
+
+Der Menüpunkt **Spielzustand** zeigt Prozess-, Fenster- und Versionsdaten auch dann, wenn noch kein Spiel-Snapshot verfügbar ist. Im Feed erscheinen beobachtete Bewegungen und Änderungen an Gegenständen sowie die vom Bot an Windows gesendeten Tastatur- und Mausaktionen. Ein Gegenstand gilt als aufgehoben, wenn dieselbe Einheiten-ID vom Boden ins eigene Inventar wechselt. Beim Verschwinden aus dem sichtbaren Zustand meldet die Ansicht nur, dass der Gegenstand nicht mehr beobachtet wurde. Der letzte vollständige D2R-Probe-Snapshot lässt sich als JSON aufklappen.
+
+Der Go-Core hält die letzten 256 Meldungen im Arbeitsspeicher. **Starten** zeigt die laufenden Aktualisierungen. **Pausieren** friert die Anzeige ein, **Fortsetzen** lädt den neuesten Stand und **Stoppen** leert die Anzeige. Der Verlauf bleibt bis zum Ende des Go-Prozesses im Arbeitsspeicher. Änderungen zwischen zwei Abfragen lassen sich nicht rekonstruieren.
+
+Für D2R `3.4.95032` besitzt die Anzeige ein separates Leseprofil in `internal/memory/game_feed_probe.go`. Die Positions-, Spieler- und Itemdaten wurden in einer Offline-Stadt gelesen. Der passive Monitor verwendet dieses Profil nur für den Spielzustand. Automatisierung bleibt an die vollständige Versionsfreigabe gebunden.
+
 ### Settings-Seite
 
-Die Seite lädt die revisionierten Operator-Einstellungen vom Go-Core und die kleinen Desktop-Einstellungen aus Electron. Editierbar sind charakterbezogene Difficulty und Queue, Sessionbudgets, Input-Opt-in, vier verschiedene Hotkeys, History-Retention, Autostart und der Onboarding-Merker. Der app-weite Sidebar-Schalter speichert die Sprache getrennt im Desktop-Store. Die effektive Core-Konfiguration und ihr relativer Speicherort bleiben read-only sichtbar.
+Die Seite lädt die revisionierten Operator-Einstellungen vom Go-Core und die kleinen Desktop-Einstellungen aus Electron. Editierbar sind charakterbezogene Difficulty und Queue, Sessionbudgets, Input-Opt-in, vier verschiedene Hotkeys, History-Retention, Autostart und der Onboarding-Merker. Die effektive Core-Konfiguration und ihr relativer Speicherort bleiben read-only sichtbar.
 
 Operatoränderungen durchlaufen zuerst die Core-Vorschau. Update und Reset senden die erwartete Store-Revision, die aktuelle Supervisorgeneration und den Control-Token. Eine veraltete Revision bleibt als eigener Konfliktzustand sichtbar und kann nur durch Neuladen aufgelöst werden. Input- oder Hotkeyänderungen zeigen `restart_required`; der anschließend angebotene Neustart läuft kontrolliert über Electron und ist nur bei sicher inaktivem Core möglich. Während einer aktiven Session sind alle fachlichen Mutationen gesperrt.
 
@@ -76,7 +92,7 @@ Aktive, vorgemerkte, pausierte, abbrechende und unbekannte Corezustände dürfen
 - [Persistente Operator-Einstellungen](operator-settings.md)
 - [Installierter Datenroot und Desktop-Einstellungen](installed-data-root.md)
 - [Desktop-App-Shell und Designsystem](desktop-app-shell.md)
-- [Internationalisierung Deutsch und Englisch](internationalization.md)
+- [Englische Benutzeroberfläche](internationalization.md)
 
 ---
-*Zuletzt aktualisiert: 9. September 2026*
+*Zuletzt aktualisiert: 10. Dezember 2026*

@@ -7,6 +7,16 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Add `--web-only` to serve the browser UI without connecting to D2R
+- Add a live D2R game state view with pause and resume controls
+- Show observed movement and item changes, the latest D2R snapshot, and bot keyboard and mouse output in Game state
+- Add read-only coordinates and item observations for D2R 3.4.95032 in Game state
+- Show the launch timestamp next to the app version in the sidebar
+
+### Removed
+- Remove German language support from the desktop app, browser UI, and installer
+
 ## [0.28.0] - 2026-10-01
 
 ### Added

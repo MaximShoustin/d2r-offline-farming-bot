@@ -341,6 +341,10 @@ func New(cfg *config.Config, opts Options) (rt *Runtime, err error) {
 	}
 
 	probe := memory.NewProbeReader(mem, offsetSet)
+	if opts.GameFeed != nil {
+		probe.ObserveSnapshots(opts.GameFeed.observeSnapshot)
+		inputCtrl.ObserveOutput(opts.GameFeed.observeInput)
+	}
 	probe.SetScannedCachePath(cfg.ResolvePath(memory.DefaultScannedCacheFile))
 	if opts.WeaponSetProbe != "" || combatProfileID == hammerdinProfileID {
 		if err := probe.ConfigureWeaponSetSkillEvidence(memory.MustSkillID("battle_orders"), memory.MustSkillID("battle_command")); err != nil {

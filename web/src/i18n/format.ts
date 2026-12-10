@@ -2,7 +2,7 @@ import { i18n } from "./index";
 import { isSupportedLanguage, localeForLanguage, type SupportedLanguage } from "./types";
 
 function activeLanguage(): SupportedLanguage {
-  return isSupportedLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : "de";
+  return isSupportedLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : "en";
 }
 
 function activeLocale(): "de-DE" | "en-US" {

@@ -9,7 +9,7 @@ import (
 
 // NewCharacterWorkflowRuntime builds an isolated desktop route workflow runtime
 // with a frozen Schema-3 loadout for the currently selected character.
-func NewCharacterWorkflowRuntime(cfg *config.Config, resolver *CharacterLoadoutResolver, character string) (*Runtime, error) {
+func NewCharacterWorkflowRuntime(cfg *config.Config, resolver *CharacterLoadoutResolver, character string, feed *GameFeed) (*Runtime, error) {
 	if cfg == nil {
 		return nil, fmt.Errorf("character workflow runtime requires config")
 	}
@@ -31,7 +31,7 @@ func NewCharacterWorkflowRuntime(cfg *config.Config, resolver *CharacterLoadoutR
 	workflowConfig.Session.Character = character
 	workflowConfig.Session.Enabled = false
 	frozenLoadout := CloneCharacterLoadoutSnapshot(loadout)
-	runtime, err := New(&workflowConfig, Options{Desktop: true, Loadout: &frozenLoadout})
+	runtime, err := New(&workflowConfig, Options{Desktop: true, Loadout: &frozenLoadout, GameFeed: feed})
 	if err != nil {
 		return nil, fmt.Errorf("build character workflow runtime: %w", err)
 	}

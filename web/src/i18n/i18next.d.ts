@@ -6,6 +6,6 @@ declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: typeof defaultNS;
     returnNull: false;
-    resources: (typeof resources)["de"];
+    resources: (typeof resources)["en"];
   }
 }

@@ -12,7 +12,6 @@ if (!executablePath || !dataRoot || !expectedVersion || !localAppData) {
 const archive = join(dirname(executablePath), "resources", "app.asar");
 const packageEntries = new Set(listPackage(archive).map((entry) => entry.replaceAll("\\", "/").replace(/^\//, "")));
 for (const required of [
-  "dist-electron/locales/de.json",
   "dist-electron/locales/en.json",
   "dist-electron/recovery.html",
   "dist-electron/recovery.js",
@@ -31,15 +30,14 @@ try {
   const page = await product.firstWindow();
   try {
     await page.waitForFunction(() => typeof window.d2rDesktop?.getDesktopSettings === "function", undefined, { timeout: 20_000 });
-    const language = await page.evaluate(async () => (await window.d2rDesktop.getDesktopSettings()).language);
-    await page.getByRole("heading", { name: language === "de" ? "Datenbasis einrichten" : "Set up data" }).waitFor({ timeout: 20_000 });
+    await page.getByRole("heading", { name: "Set up data" }).waitFor({ timeout: 20_000 });
     await access(dataRoot).then(
       () => { throw new Error("packaged Electron created the data root before Core provisioning"); },
       (error) => {
         if (error?.code !== "ENOENT") throw error;
       },
     );
-    await page.getByRole("button", { name: language === "de" ? "Neuen Datenroot anlegen" : "Create new data root" }).click();
+    await page.getByRole("button", { name: "Create new data root" }).click();
     await page.waitForSelector(".sidebar-meta", { timeout: 20_000 });
     await access(dataRoot);
     await access(join(dataRoot, "configs", "ui", "character-play.png"));

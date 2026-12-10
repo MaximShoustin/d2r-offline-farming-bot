@@ -13,7 +13,6 @@ const forbidden = entries.find((entry) =>
 if (forbidden) throw new Error(`app.asar contains forbidden development/workspace content: ${forbidden}`);
 
 for (const required of [
-  "/dist-electron/locales/de.json",
   "/dist-electron/locales/en.json",
   "/dist-electron/recovery.html",
   "/dist-electron/recovery.js",

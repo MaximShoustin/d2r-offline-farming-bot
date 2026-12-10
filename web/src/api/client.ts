@@ -26,6 +26,18 @@ export function controlHeaders(): HeadersInit {
   return { "Content-Type": "application/json", "X-D2RBot-Control-Token": controlToken };
 }
 
+export interface GameFeed {
+  snapshot: Record<string, unknown> | null;
+  events: Array<{ at: string; source: string; action: string; data: unknown; error?: string }>;
+}
+
+export async function getGameFeed(signal: AbortSignal): Promise<GameFeed> {
+  await ensureControlToken();
+  const response = await fetch("/api/v1/game-feed", { headers: controlHeaders(), signal });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+  return response.json() as Promise<GameFeed>;
+}
+
 export async function previewSelection(character: string, difficulty: string, catalogRevision: number): Promise<SelectionPreviewDTO> {
   const response = await fetch("/api/v1/selection/preview", {
     method: "POST",

@@ -50,7 +50,23 @@
     "routes": "Routes",
     "pickit": "Pickit",
     "history": "History",
+    "game-state": "Game state",
     "settings": "Settings"
+  },
+  "gameState": {
+    "start": "Start",
+    "resume": "Resume",
+    "pause": "Pause",
+    "stop": "Stop",
+    "stopped": "Display stopped.",
+    "live": "Live",
+    "paused": "Display paused.",
+    "waiting": "Waiting for movement, item changes, or bot input.",
+    "feedFailed": "Could not read the game feed. Retrying.",
+    "latestRead": "Latest D2R snapshot",
+    "unsupportedVersion": "Automation is disabled on D2R {{actual}}. It requires D2R {{supported}}.",
+    "readOnlyVersion": "Read-only feed for D2R {{actual}}. Automation is disabled.",
+    "position": "Position: X {{x}}, Y {{y}}"
   },
   "sidebar": {
     "brandDashboard": "D2R Offline Farming Bot, Dashboard",

@@ -59,6 +59,8 @@ type Snapshot struct {
 
 // ProbeReader resolves the main player via the unit table and reads vital stats.
 type ProbeReader struct {
+	observeSnapshot          func(Snapshot)
+	fixedDiagnosticOffsets   bool
 	reader                   *Reader
 	offsets                  OffsetSet
 	activeOffsets            OffsetSet
@@ -81,6 +83,11 @@ type ProbeReader struct {
 	weaponSetSecondarySkills [2]uint16
 }
 
+// ObserveSnapshots installs a diagnostic observer before the probe is used.
+func (p *ProbeReader) ObserveSnapshots(observer func(Snapshot)) {
+	p.observeSnapshot = observer
+}
+
 const (
 	scanRetryInterval    = 2 * time.Second
 	scanAttemptsPerRound = 3
@@ -101,6 +108,9 @@ func (p *ProbeReader) SetScannedCachePath(path string) {
 }
 
 func (p *ProbeReader) ensureOffsets(moduleBase uintptr) OffsetSet {
+	if p.fixedDiagnosticOffsets {
+		return p.offsets
+	}
 	if p.lastModuleBase != 0 && p.lastModuleBase != moduleBase {
 		p.offsetsResolved = false
 		p.resetMercenaryStability()
@@ -219,7 +229,10 @@ func (p *ProbeReader) offsetsReadable(moduleBase uintptr, off OffsetSet) bool {
 
 // Snapshot reads the current probe state. Invalid snapshots carry a short Reason and Phase.
 // Order: (1) gate + loading UI, (2) player + vitals + area, (3) finalizePhase, (4) entities when Valid && in_game.
-func (p *ProbeReader) Snapshot() Snapshot {
+func (p *ProbeReader) Snapshot() (result Snapshot) {
+	if p.observeSnapshot != nil {
+		defer func() { p.observeSnapshot(result) }()
+	}
 	now := time.Now()
 	p.snapshotGeneration++
 	generation := p.snapshotGeneration
