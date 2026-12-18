@@ -1839,6 +1839,10 @@
           "privilege_mismatch"
         ],
         "properties": {
+          "game_state_mode": {
+            "type": "string",
+            "enum": ["unavailable", "read_only", "normal"]
+          },
           "state": {
             "type": "string",
             "enum": [

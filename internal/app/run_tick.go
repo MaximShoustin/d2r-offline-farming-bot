@@ -203,7 +203,7 @@ func (rt *Runtime) runTickWithMode(ctx context.Context, state *runState, mode ru
 	compatibility := rt.CompatibilitySnapshot()
 	if compatibility.State != D2RCompatibilityCompatible {
 		rt.Input.Unbind()
-		if mode == runTickModeUIMonitor && compatibility.Reason == Phase15ReasonD2RVersionUnsupported {
+		if mode == runTickModeUIMonitor && compatibility.GameStateMode == "read_only" {
 			rt.pollGameFeedDiagnostic(state, compatibility.ActualVersion)
 		}
 		return nil

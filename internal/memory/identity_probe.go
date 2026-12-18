@@ -20,8 +20,8 @@ const (
 	identityEndSeedOffset     = uintptr(0x868)
 )
 
-// IdentityProbe is a read-only Phase 6.1a sample from known player and Act sources.
-// Difficulty remains unavailable until a separate source is live-validated.
+// IdentityProbe is a read-only sample of player identity and available game context.
+// DifficultyOK indicates a stable read from a validated diagnostic profile.
 type IdentityProbe struct {
 	Valid         bool
 	Confirmed     bool
@@ -50,11 +50,17 @@ func (p *ProbeReader) stabilizeIdentity(raw IdentityProbe) IdentityProbe {
 	}
 	raw.StableTicks = p.identityStableTicks
 	raw.Confirmed = p.identityStableTicks >= identityConfirmTicks
+	if raw.DifficultyOK && !raw.Confirmed {
+		raw.Difficulty = 0
+		raw.DifficultyOK = false
+		raw.Reason = "difficulty_stabilizing"
+	}
 	return raw
 }
 
 func sameIdentityCandidate(a, b IdentityProbe) bool {
-	return a.Valid && b.Valid && a.CharacterName == b.CharacterName && a.ClassID == b.ClassID
+	return a.Valid && b.Valid && a.CharacterName == b.CharacterName && a.ClassID == b.ClassID &&
+		a.DifficultyOK == b.DifficultyOK && a.Difficulty == b.Difficulty
 }
 
 func (p *ProbeReader) resetIdentityStability() {

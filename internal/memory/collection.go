@@ -5,11 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/process"
 )
+
+// ErrCollectionInspectionUnstable indicates that two collection reads did not agree.
+var ErrCollectionInspectionUnstable = errors.New("collection inspection changed or became unreadable")
 
 // CollectionCount is a count on a collection proxy, independent of ItemUnit.Quantity.
 // TxtFileNo binds the value to the local CASC item catalog in World.
@@ -48,6 +52,29 @@ const (
 	collectionLastAt     = 0x18
 	collectionLengthAt   = 0x4C
 )
+
+// InspectCollectionCounts samples the collection inventory for read-only
+// diagnostics. Its results omit tab and scope evidence and cannot authorize input.
+func (p *ProbeReader) InspectCollectionCounts(snap Snapshot) ([]CollectionCount, error) {
+	if !snap.Valid || snap.Phase != GamePhaseInGame || !snap.UI.StashOpen {
+		return nil, fmt.Errorf("collection inspection requires an open stash")
+	}
+	base := p.reader.access.ModuleBase()
+	off := p.ensureOffsets(base)
+	root, err := p.findCollectionInventory(base, off)
+	if err != nil {
+		return nil, err
+	}
+	first, header, err := p.readCollectionInventory(root, off)
+	if err != nil {
+		return nil, err
+	}
+	second, again, err := p.readCollectionInventory(root, off)
+	if err != nil || !bytes.Equal(header, again) || !slices.Equal(first, second) {
+		return nil, ErrCollectionInspectionUnstable
+	}
+	return first, nil
+}
 
 // readCollectionStorage deliberately discovers the parent through its owner
 // inventory, not through the fail-open item enumeration. A missing node, cycle,

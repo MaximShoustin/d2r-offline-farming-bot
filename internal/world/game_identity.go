@@ -41,10 +41,13 @@ func (c CharacterClass) String() string {
 }
 
 // GameIdentity is the Memory-confirmed active offline character identity.
-// MapSeed is diagnostic only and must not authorize route playback.
+// MapSeed is corroborating evidence and must not authorize route playback.
 type GameIdentity struct {
-	Valid         bool
-	CharacterName string
-	Class         CharacterClass
-	MapSeed       uint32
+	Valid           bool
+	CharacterName   string
+	Class           CharacterClass
+	MapSeed         uint32
+	MapSeedKnown    bool
+	Difficulty      uint8
+	DifficultyKnown bool
 }

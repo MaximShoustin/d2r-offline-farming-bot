@@ -15,9 +15,11 @@ func TestD2RCompatibilityMatrix(t *testing.T) {
 		status   process.Status
 		state    D2RCompatibilityState
 		reason   Phase15ReasonCode
+		mode     string
 	}{
 		{name: "not detected", contract: contract, status: process.Status{State: process.StateDetached}, state: D2RCompatibilityNotDetected, reason: Phase15ReasonD2RVersionNotDetected},
-		{name: "match", contract: contract, status: process.Status{State: process.StateAttached, FileVersion: "3.2.92777"}, state: D2RCompatibilityCompatible},
+		{name: "match", contract: contract, status: process.Status{State: process.StateAttached, FileVersion: "3.2.92777"}, state: D2RCompatibilityCompatible, mode: "normal"},
+		{name: "diagnostic build", contract: contract, status: process.Status{State: process.StateAttached, FileVersion: "3.4.95032"}, state: D2RCompatibilityIncompatible, reason: Phase15ReasonD2RVersionUnsupported, mode: "read_only"},
 		{name: "actual mismatch", contract: contract, status: process.Status{State: process.StateAttached, FileVersion: "3.3.1"}, state: D2RCompatibilityIncompatible, reason: Phase15ReasonD2RVersionUnsupported},
 		{name: "missing resource", contract: contract, status: process.Status{State: process.StateAttached, VersionError: "missing"}, state: D2RCompatibilityUnreadable, reason: Phase15ReasonD2RVersionUnreadable},
 		{name: "empty resource", contract: contract, status: process.Status{State: process.StateAttached}, state: D2RCompatibilityUnreadable, reason: Phase15ReasonD2RVersionUnreadable},
@@ -31,6 +33,13 @@ func TestD2RCompatibilityMatrix(t *testing.T) {
 			got := test.contract.evaluate(test.status)
 			if got.State != test.state || got.Reason != test.reason {
 				t.Fatalf("compatibility = %+v, want state=%s reason=%s", got, test.state, test.reason)
+			}
+			mode := test.mode
+			if mode == "" {
+				mode = "unavailable"
+			}
+			if got.GameStateMode != mode {
+				t.Fatalf("game state mode = %q, want %q", got.GameStateMode, mode)
 			}
 			if got.State != D2RCompatibilityCompatible && got.Reason == "" {
 				t.Fatal("blocked state requires a stable reason")
@@ -53,15 +62,22 @@ func TestD2RCompatibilityDetachAndReattachReevaluatesActualVersion(t *testing.T)
 }
 
 func TestIncompatibleRuntimeCreatesNoHotkeyWindowOrInputPath(t *testing.T) {
+	for _, version := range []string{"3.3.1", "3.4.95032"} {
+		t.Run(version, func(t *testing.T) { assertIncompatibleRuntimeDoesNotReachInput(t, version) })
+	}
+}
+
+func assertIncompatibleRuntimeDoesNotReachInput(t *testing.T, version string) {
+	t.Helper()
 	proc := &mockProcess{
-		status:     process.Status{State: process.StateAttached, PID: 42, FileVersion: "3.3.1"},
-		pollStatus: process.Status{State: process.StateAttached, PID: 42, FileVersion: "3.3.1"},
+		status:     process.Status{State: process.StateAttached, PID: 42, FileVersion: version},
+		pollStatus: process.Status{State: process.StateAttached, PID: 42, FileVersion: version},
 	}
 	inputMock := &mockInput{enabled: true}
 	rt := testRuntimeWithInput(proc, &mockProbe{}, inputMock, Options{})
 	// Restore the deliberately incompatible version overwritten by the common test helper.
-	proc.status.FileVersion = "3.3.1"
-	proc.pollStatus.FileVersion = "3.3.1"
+	proc.status.FileVersion = version
+	proc.pollStatus.FileVersion = version
 	rt.Config.Input.Enabled = true
 
 	if _, err := rt.startHotkeys(context.Background()); err == nil {

@@ -8,11 +8,47 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Refill regular keys from Lower Kurast chest drops when Klara has fewer than 12 keys, with a maximum of 36 per inventory.
+- Capture replacement Lower Kurast maps from the live waypoint and six manually marked chest stops.
+- Locate orange loot labels from the game screen and verify rune pickup within a two-second budget.
+- Abort isolated Lower Kurast actions below 90% life so the harvest can attempt an early Save and Exit.
+- End an isolated harvest on a failed Teleport and re-enter Hell once when Klara is still alive.
+- Visit Ormus when Klara is below full life and require verified full life before leaving Kurast Docks.
+- Route harvested runes to the Runes tab after the verified Hell restart, with count and inventory checks for each deposit.
+- Add an isolated one-click trial to switch the open stash from Basic to Runes.
+- Add an isolated Kurast Docks walk from the recorded spawn to the stash.
+- Tap Alt before isolated Lower Kurast rune pickups to show ground labels with Timed Show Items.
+- Save and exit after a failed Lower Kurast harvest action when the offline session and pause menu can be verified.
+- Add an isolated six-chest Lower Kurast harvest trial with rune pickup and one verified Hell restart.
+- Add an isolated trial that verifies a single Amn deposit into the active Runes tab.
+- Add an isolated pickup trial that verifies the observed Amn Rune moves from the ground into Klara’s inventory.
+- Add an isolated trial that resumes at Klara’s open first chest and verifies the remaining five Lower Kurast chest openings.
+- Add an isolated first-chest trial that verifies the chest opened and reports nearby rune drops.
+- Add an isolated movement trial that visits all six Lower Kurast chest approaches and restarts once on Hell.
+- Require verified Hell, Kurast Docks, and the expected map seed before Klara’s restart can continue to the route.
+- Add 1920×1080 fullscreen calibration for Lower Kurast waypoint selection, Save and Exit, and offline restart controls.
+- Show verified live difficulty in the read-only feed and Dashboard for D2R 3.4.95032.
+- Capture and export Klara’s manual Kurast Docks and Lower Kurast paths from the read-only D2R feed.
+- Add an all-runes Pickit profile for Lower Kurast
 - Add `--web-only` to serve the browser UI without connecting to D2R
 - Add a live D2R game state view with pause and resume controls
+- Add a Clear button to the Game state event feed
+- Show observed inventory and other tracked menu openings and closings in Game state
+- Show character stats panel openings and closings on D2R 3.4.95032
+- Show read-only hover target changes on D2R 3.4.95032
 - Show observed movement and item changes, the latest D2R snapshot, and bot keyboard and mouse output in Game state
 - Add read-only coordinates and item observations for D2R 3.4.95032 in Game state
 - Show the launch timestamp next to the app version in the sidebar
+
+### Changed
+- Distinguish saved setup, live readings, and unavailable automation across Dashboard, Settings, Pickit, and Routes in read-only mode.
+- Keep the Routes browsing character selected in read-only mode before farming setup is complete.
+- Distinguish read-only Game state availability from unsupported automation in the desktop UI
+- Show a searchable Game state feed with expandable event and connection details
+
+### Fixed
+- Fix false Waypoint events when opening the Quit menu on D2R 3.4.95032
+- Recognize manual pickups that pass through the cursor in Game state
 
 ### Removed
 - Remove German language support from the desktop app, browser UI, and installer

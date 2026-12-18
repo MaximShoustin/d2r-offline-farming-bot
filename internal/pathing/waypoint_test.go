@@ -173,7 +173,23 @@ func TestWaypointActionsSelectTargetTabSettleAndRow(t *testing.T) {
 }
 
 func TestWaypointActionsSelectsLowerKurastAct3Row(t *testing.T) {
+	for _, layout := range []struct {
+		width, height int
+		tab, row      [2]int
+	}{
+		{1280, 720, [2]int{273, 148}, [2]int{200, 342}},
+		{1920, 1080, [2]int{410, 222}, [2]int{300, 513}},
+	} {
+		t.Run(fmt.Sprintf("%dx%d", layout.width, layout.height), func(t *testing.T) {
+			assertLowerKurastWaypointGeometry(t, layout.width, layout.height, layout.tab, layout.row)
+		})
+	}
+}
+
+func assertLowerKurastWaypointGeometry(t *testing.T, width, height int, tab, row [2]int) {
+	t.Helper()
 	in := newMockInput()
+	in.window.ClientWidth, in.window.ClientHeight = width, height
 	actions := NewWaypointActions(config.NewLogger("error"), in, DefaultConfig())
 	now := time.Now()
 	state := waypointMenuState()
@@ -181,11 +197,11 @@ func TestWaypointActionsSelectsLowerKurastAct3Row(t *testing.T) {
 	readyAt := now.Add(waypointMenuOpenSettle)
 
 	res := actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt)
-	if res.Status != WaypointActionPending || len(in.moves) != 1 || in.moves[0] != [2]int{273, 148} {
+	if res.Status != WaypointActionPending || len(in.moves) != 1 || in.moves[0] != tab {
 		t.Fatalf("tab tick = %+v moves=%v", res, in.moves)
 	}
 	res = actions.SelectWaypointTarget(context.Background(), state, WaypointTargetLowerKurast, readyAt.Add(200*time.Millisecond))
-	if res.Status != WaypointActionClicked || !res.Done || len(in.moves) != 2 || in.moves[1] != [2]int{200, 342} {
+	if res.Status != WaypointActionClicked || !res.Done || len(in.moves) != 2 || in.moves[1] != row {
 		t.Fatalf("row tick = %+v moves=%v", res, in.moves)
 	}
 }

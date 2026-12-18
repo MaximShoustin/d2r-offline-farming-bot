@@ -1,5 +1,49 @@
 # Lower-Kurast-Run
 
+When fewer than 12 regular keys are verified in inventory, the harvest collects nearby keys from newly opened chests for the rest of that run, up to 36 total. It skips drops whose stack size cannot be verified or would put the total over 36. It checks that the inventory count increases, including when a pickup merges into an existing stack.
+
+The Routes page can capture a replacement Lower Kurast map from the read-only game feed. Start beside the live waypoint with its panel closed. At each of the six superchests, stand next to it and use **Mark nearest chest**. Finish beside the sixth chest to export a draft containing the waypoint, movement points, and marked chest positions. The filename includes the waypoint coordinates.
+
+Use `-harvest-capture <draft-json>` with `-harvest-once` and the matching reviewed route YAML. The trial checks that the draft and route describe the same waypoint, movement points, and Hell session before using the marked chest stops.
+
+## Isolated Klara movement cycle
+
+Rare ring pickup is paused. The harvest collects runes and replenishes regular keys.
+
+Use `d2r-teleport-trial -route <lower-kurast-yaml> -town-walk <docks-yaml> -movement-cycle` to check the saved routes and the active Kurast Docks spawn. Add `-cast -offline` to execute one cycle on D2R 3.4.95032 with a 1920×1080 client. Start with Klara in offline Hell at the recorded Kurast Docks spawn and Teleport selected.
+
+The trial walks to the town waypoint, verifies the Lower Kurast arrival and layout, and teleports to the six recorded chest approaches in order. It then saves and exits, selects Hell, and stops after verifying Klara and the original map seed at the Kurast Docks spawn. Each stage has a time limit. A failed verification stops the cycle. Chest interaction and loot handling are outside this trial.
+
+Use `-first-chest` in place of `-movement-cycle` to stop at the first chest. The trial requires a closed superchest at the recorded position and a matching hover unit before clicking once. It verifies the same unit changes to open mode, then observes new nearby ground runes for two seconds. The trial ends at the chest and sends no pickup or restart input.
+
+Use `-remaining-chests` with only the Lower Kurast route to resume beside the open first chest in the same verified Hell session. The trial follows the recorded approaches and repeats the one-click verification and rune observation for chests two through six. It stops at the first failed check or after chest six.
+
+Use `-amn-pickup` with the Lower Kurast route to target the observed Amn Rune beside open chest six. The trial verifies that the ground rune is within reach, clicks once after the live hover matches the rune unit, and requires that same unit in inventory to report success.
+
+Rune pickup taps Alt once per target to show ground labels using Klara’s Timed Show Items setting. It finds orange labels across the playable viewport and tries the closest candidates to the projected drop first. The chest scan includes newly visible runes within 16 tiles. The pickup has a two-second budget, a seven-tile interaction limit, and requires the exact rune hover ID before clicking.
+
+Use `-docks-rune <code>` with the Lower Kurast route to test the same pickup in Kurast Docks. Drop one matching rune within seven tiles and close all panels. The input-disabled check verifies the target. With `-cast -offline`, the trial clicks only the matching rune and stops after that unit is confirmed in inventory.
+
+With `-next-spawn`, a verified recovery that re-enters Hell deposits any runes confirmed before the interruption and returns to the Kurast Docks spawn. The Ormus stop tracks his current position, walks within four tiles, and then searches for the exact NPC hover ID before clicking.
+
+Use `-stash-read` with the Lower Kurast route to inspect stash visibility and the Amn Rune in Klara’s inventory without sending game input. On 3.4.95032 the isolated probe also reads the active named stash tab and the stored Amn count. Automatic deposit remains pending.
+
+Use `-amn-deposit` to preflight the isolated deposit trial. With `-cast -offline`, one Ctrl-click targets the Amn in calibrated inventory cell `(3, 3)` after verifying Runes is active and 25 Amn are stored. Success requires 26 stored Amn and removal of the selected unit from inventory.
+
+Use `-stash-walk` with both route files to verify the approach from the Kurast Docks spawn. The live trial follows the recorded walk up to the stash approach, confirms the stash under the cursor, and clicks once. It stops after confirming the open stash and its active tab.
+
+Add `-stash-rune <code>` to check the same stash handoff used by harvest with one existing inventory rune of that exact code. The trial starts at the verified town spawn and requires exactly one matching inventory rune. With input disabled it lists available inventory runes for choosing the test item.
+
+Use `-select-runes` with the Lower Kurast route to test a single switch from the open Basic tab to Runes. The trial confirms the active tab from game data before and after the click.
+
+Use `-harvest-once` with both route files to stage one bounded farming trial. It walks from the Kurast Docks spawn, opens the six recorded chests, confirms pickups of nearby new rune drops, and restarts once on Hell. With collected runes, it walks to the stash, confirms Runes is active, and deposits each pickup after verifying its inventory cell and storage capacity. Each transfer requires the stored count to increase by one and the selected rune to leave inventory. With no pickups, it stops at the town spawn.
+
+When Klara is below full life, the harvest town walk stops for one hover-confirmed Ormus interaction at his live position. The trial skips the interaction when Klara starts and remains at full life. It checks full life before taking the waypoint and stops in town if a needed interaction cannot be verified.
+
+Harvest verifies each Teleport landing within 1.25 seconds. A failed Teleport ends the attempt immediately. If Klara is still alive in the verified session, the trial saves and exits, re-enters Hell once, and stops at the verified town spawn. Other failed actions save and exit to the character screen. Death or an unverifiable session ends the trial without recovery input.
+
+Lower Kurast movement and interaction checks monitor life while waiting for landings, chest confirmation, and rune pickup. Life below 90% or an unreadable maximum ends the attempt and triggers Save and Exit when Klara is still alive in the verified session.
+
 ## Überblick
 
 `lower-kurast` farmt die Supertruhen an den Lagerfeuer-Hütten in Area 79. Es gibt keinen Boss und kein globales Route-Clear. Die gemeinsame Pipeline geht nach der gebundenen Einzelroute in `chest_sweep` statt `acquire_boss`. Rückkehr ist Act 3 wie Mephisto. Neu würfeln der Karte ist kein Produktweg: die Aufnahme gilt nur für die bestehende Offline-Karte des Charakters.

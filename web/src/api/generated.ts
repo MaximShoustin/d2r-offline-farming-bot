@@ -31,6 +31,7 @@ export interface RunProgressDTO {
 }
 
 export interface CompatibilityDTO {
+  game_state_mode?: "unavailable" | "read_only" | "normal";
   state: "not_detected" | "compatible" | "incompatible" | "unreadable";
   reason?: string;
   supported_version: string;

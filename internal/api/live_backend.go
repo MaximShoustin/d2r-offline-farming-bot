@@ -921,8 +921,13 @@ func (b *LiveBackend) sessionCommand(name string, request CommandRequest) (Comma
 }
 
 func compatibilityDTO(snapshot app.D2RCompatibilitySnapshot) CompatibilityDTO {
+	mode := snapshot.GameStateMode
+	if mode == "" {
+		mode = "unavailable"
+	}
 	return CompatibilityDTO{
-		State: string(snapshot.State), Reason: string(snapshot.Reason), SupportedVersion: snapshot.SupportedVersion,
+		GameStateMode: mode,
+		State:         string(snapshot.State), Reason: string(snapshot.Reason), SupportedVersion: snapshot.SupportedVersion,
 		ExpectedVersion: snapshot.ExpectedVersion, OffsetVersion: snapshot.OffsetVersion, ActualVersion: snapshot.ActualVersion,
 		PrivilegeMismatch: snapshot.PrivilegeMismatch,
 	}

@@ -118,6 +118,21 @@ func waypointTargetAction(id WaypointTargetID, name string, act, row int, area w
 	}
 }
 
+func (a WaypointTargetAction) atClientSize(width, height int) (WaypointTargetAction, bool) {
+	if width == a.ClientWidth && height == a.ClientHeight {
+		return a, true
+	}
+	if a.ID == WaypointTargetLowerKurast && width == 1920 && height == 1080 {
+		// The Act III tab and fifth row were checked against the fullscreen
+		// waypoint panel on D2R 3.4.95032.
+		a.ClientWidth, a.ClientHeight = width, height
+		a.TabX, a.TabY = 410, 222
+		a.RowX, a.RowY = 300, 513
+		return a, true
+	}
+	return WaypointTargetAction{}, false
+}
+
 func waypointActTabX(act int) int {
 	switch act {
 	case 2:

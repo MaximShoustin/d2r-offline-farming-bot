@@ -166,15 +166,24 @@ func mapGameIdentity(identity memory.IdentityProbe) GameIdentity {
 		return GameIdentity{}
 	}
 	return GameIdentity{
-		Valid:         true,
-		CharacterName: identity.CharacterName,
-		Class:         CharacterClass(identity.ClassID),
-		MapSeed:       identity.MapSeed,
+		Valid:           true,
+		CharacterName:   identity.CharacterName,
+		Class:           CharacterClass(identity.ClassID),
+		MapSeed:         identity.MapSeed,
+		MapSeedKnown:    identity.MapSeedValid,
+		Difficulty:      identity.Difficulty,
+		DifficultyKnown: identity.DifficultyOK,
 	}
 }
 
 func mapUIState(ui memory.UIState) UIState {
-	return UIState{InventoryOpen: ui.InventoryOpen, NPCInteractOpen: ui.NPCInteractOpen, NPCShopOpen: ui.NPCShopOpen, WaypointOpen: ui.WaypointOpen, StashOpen: ui.StashOpen, QuitMenuOpen: ui.QuitMenuOpen, CubeOpen: ui.CubeOpenKnown && ui.CubeOpen, CubeOpenKnown: ui.CubeOpenKnown}
+	return UIState{
+		InventoryOpen: ui.InventoryOpen, NPCInteractOpen: ui.NPCInteractOpen, NPCShopOpen: ui.NPCShopOpen,
+		WaypointOpen: ui.WaypointOpen, WaypointOpenKnown: ui.WaypointOpenKnown,
+		StashOpen: ui.StashOpen, QuitMenuOpen: ui.QuitMenuOpen,
+		CubeOpen: ui.CubeOpenKnown && ui.CubeOpen, CubeOpenKnown: ui.CubeOpenKnown,
+		CharacterOpen: ui.CharacterOpenKnown && ui.CharacterOpen, CharacterOpenKnown: ui.CharacterOpenKnown,
+	}
 }
 
 func mapCowCorpse(corpse memory.CowCorpseUnit, observedAt time.Time, generation uint64) CowCorpse {

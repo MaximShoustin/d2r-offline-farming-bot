@@ -1,0 +1,8 @@
+schema_version: 1
+revision: 1
+id: lk-all-runes
+name: Lower Kurast All Runes
+rules:
+  - id: all-runes
+    action: keep
+    expression: '[type] == rune'

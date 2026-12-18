@@ -70,6 +70,30 @@ func TestReadPhaseInputsGateDisabled(t *testing.T) {
 	}
 }
 
+func TestReadPhaseInputs340WaypointIsIndependentOfQuit(t *testing.T) {
+	access, probe, base := setupProbeMock(t)
+	off := testOffsetSet()
+	off.D2RVersion = "3.4.95032"
+	for _, test := range []struct {
+		legacy, waypoint, quit byte
+	}{
+		{1, 1, 0},
+		{1, 0, 0},
+		{0, 0, 1},
+		{1, 2, 0},
+	} {
+		buf := make([]byte, uiBufferSize)
+		buf[uiWaypointIndex] = test.legacy
+		buf[uiDiagnosticWaypointIndex] = test.waypoint
+		buf[uiQuitMenuIndex] = test.quit
+		access.setBytes(base+off.UI-uiBufferBefore, buf)
+		_, _, _, ui := probe.readPhaseInputs(base, off)
+		if ui.WaypointOpen != (test.waypoint == 1) || ui.WaypointOpenKnown != (test.waypoint <= 1) || ui.QuitMenuOpen != (test.quit == 1) {
+			t.Fatalf("UI flags = %+v for input %+v", ui, test)
+		}
+	}
+}
+
 func TestReadPhaseInputsInventoryAndStashFlags(t *testing.T) {
 	access, probe, moduleBase := setupProbeMock(t)
 	off := testOffsetSet()

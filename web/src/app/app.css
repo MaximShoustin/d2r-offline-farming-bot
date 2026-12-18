@@ -10,7 +10,13 @@ body { margin: 0; min-height: 100vh; overflow-x: hidden; background: radial-grad
 .brand span { display: grid; line-height: 1.12; }.brand small { color: var(--gold); letter-spacing: .06em; text-transform: uppercase; }
 .sidebar-version { display: grid; gap: 3px; padding: 4px 6px 0; font-size: .82rem; }
 .sidebar-version time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.game-state-output { max-height: 55vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.game-state-output { max-height: 55vh; overflow: auto; overflow-wrap: anywhere; }
+.game-state-search { margin: 14px 0; max-width: 26rem; }
+.game-state-details, .game-state-event { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.game-state-details summary, .game-state-event summary { cursor: pointer; }
+.game-state-event time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 8px; }
+.game-state-fields { margin: 8px 0 8px 12px; }
+.game-state-fields > div { grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); }
 .main-navigation { display: grid; gap: 6px; }
 .main-navigation a { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 10px 12px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); font-weight: 650; text-decoration: none; }
 .main-navigation a:hover { color: var(--text); background: var(--surface-2); }

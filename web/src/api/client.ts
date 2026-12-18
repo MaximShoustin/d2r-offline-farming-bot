@@ -28,7 +28,13 @@ export function controlHeaders(): HeadersInit {
 
 export interface GameFeed {
   snapshot: Record<string, unknown> | null;
-  events: Array<{ at: string; source: string; action: string; data: unknown; error?: string }>;
+  events: Array<{ sequence: number; at: string; source: string; action: string; data: unknown; error?: string }>;
+}
+
+export function gameFeedDifficulty(snapshot: GameFeed["snapshot"]): string {
+  const identity = snapshot?.Identity as { DifficultyOK?: boolean; Difficulty?: number } | undefined;
+  if (snapshot?.Valid !== true || identity?.DifficultyOK !== true || typeof identity.Difficulty !== "number") return "";
+  return ["normal", "nightmare", "hell"][identity.Difficulty] ?? "";
 }
 
 export async function getGameFeed(signal: AbortSignal): Promise<GameFeed> {

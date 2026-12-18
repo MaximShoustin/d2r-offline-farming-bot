@@ -8,10 +8,12 @@ const mocks = vi.hoisted(() => ({
   applySelection: vi.fn(), emergencyStop: vi.fn(), connect: vi.fn(), getCatalog: vi.fn(), getStatus: vi.fn(), getRunAvailabilities: vi.fn(), getOperatorSettings: vi.fn(),
   pauseAfterRun: vi.fn(), previewSelection: vi.fn(), resumeQueue: vi.fn(), startQueue: vi.fn(), stopAfterRun: vi.fn(), validateQueue: vi.fn(),
   confirmRouteMutation: vi.fn(), previewRouteMutation: vi.fn(), startRouteWorkflow: vi.fn(), finishRouteRecording: vi.fn(), getRouteLibrary: vi.fn(), getRouteCandidates: vi.fn(), getRecordingOptions: vi.fn(), getSystemRouteStatus: vi.fn(), getHotkeyHelp: vi.fn(), getRouteWorkflow: vi.fn(),
-  getHistorySummary: vi.fn(), getHistoryComparisons: vi.fn(), getHistoryRuns: vi.fn(), getHistoryItems: vi.fn(),
+  getHistorySummary: vi.fn(), getHistoryComparisons: vi.fn(), getHistoryRuns: vi.fn(), getHistoryItems: vi.fn(), getGameFeed: vi.fn(),
 }));
 
-vi.mock("../api/client", () => ({
+vi.mock("../api/client", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/client")>(),
+  getGameFeed: mocks.getGameFeed,
   applySelection: mocks.applySelection, emergencyStop: mocks.emergencyStop, consumeBootstrapToken: vi.fn(), connectLiveEvents: mocks.connect,
   pauseAfterRun: mocks.pauseAfterRun, previewSelection: mocks.previewSelection, resumeQueue: mocks.resumeQueue,
   startQueue: mocks.startQueue, stopAfterRun: mocks.stopAfterRun, validateQueue: mocks.validateQueue,
@@ -230,6 +232,31 @@ describe("App", () => {
     await act(async () => onEvent({ sequence: 1, timestamp: new Date().toISOString(), event: "d2r_state_changed" }));
     await waitFor(() => expect(screen.getByText("D2R bereit")).toBeInTheDocument());
     expect(screen.getByText("Lager der Jägerinnen")).toBeInTheDocument();
+  });
+
+  it("shows read-only availability while automation is unsupported", async () => {
+    await changeAppLanguage("en");
+    mocks.getStatus.mockReset().mockResolvedValue({
+      ...attached, compatibility: {
+        ...compatible, state: "incompatible", actual_version: "3.4.95032",
+        reason: "d2r_version_unsupported", game_state_mode: "read_only",
+      },
+      input: { enabled: false, paused: false, stopped: false },
+    });
+    render(<App />);
+    const warning = await screen.findByRole("alert", { name: "Read-only game state is available" });
+    expect(warning).toHaveTextContent("Automation: Not supported yet");
+    expect(warning).toHaveTextContent("Waiting for live game data");
+    expect(screen.getByText("Live difficulty unverified")).toBeInTheDocument();
+    expect(warning.querySelector('a[href="#game-state"]')).toBeInTheDocument();
+    mocks.getGameFeed.mockResolvedValueOnce({ snapshot: { Valid: true, Identity: { DifficultyOK: true, Difficulty: 2 } }, events: [] });
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledOnce());
+    const onConnection = mocks.connect.mock.calls[0][2] as (state: string) => void;
+    await act(async () => onConnection("connected"));
+    expect(await screen.findByText(/Live game data/)).toBeInTheDocument();
+    expect(screen.getByText("Live difficulty: Hell")).toBeInTheDocument();
+    await act(async () => onConnection("disconnected"));
+    expect(warning).toHaveTextContent("Waiting for live game data");
   });
 
   it("zeigt gesperrte Charaktere und sendet nur eine freigegebene Auswahl", async () => {

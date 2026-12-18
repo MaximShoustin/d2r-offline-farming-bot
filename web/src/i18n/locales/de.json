@@ -54,6 +54,13 @@
     "settings": "Einstellungen"
   },
   "gameState": {
+    "clear": "Clear",
+    "search": "Filter events",
+    "noMatches": "No events match this filter.",
+    "statusDetails": "Connection and compatibility details",
+    "readOnlyAvailable": "Read-only game state is available",
+    "readOnlyBadge": "D2R read-only",
+    "notSupportedYet": "Automation: Not supported yet",
     "start": "Starten",
     "resume": "Fortsetzen",
     "pause": "Pausieren",

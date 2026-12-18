@@ -28,6 +28,7 @@ type Snapshot struct {
 	StatsSource           string // `base` or `active`, identifying the stat list used for vitals.
 	HP                    uint32
 	MaxHP                 uint32
+	StatedMaxHP           uint32 // Maximum life read from the stat list before normalization.
 	Mana                  uint32
 	MaxMana               uint32
 	Gold                  uint32
@@ -294,6 +295,7 @@ func (p *ProbeReader) Snapshot() (result Snapshot) {
 		p.resetMercenaryStability()
 		return invalidSnapshotWithUI(now, generation, phase, ReasonStatsUnavailable, ui)
 	}
+	statedMaxHP := vitals.MaxHP
 	vitals = p.normalizeVitalStats(playerPtr, vitals)
 	statsHeader := uintptr(statsListEx) + off.Unit.StatsListBase
 	if statsSource == "active" {
@@ -314,6 +316,7 @@ func (p *ProbeReader) Snapshot() (result Snapshot) {
 		StatsSource:           statsSource,
 		HP:                    vitals.HP,
 		MaxHP:                 vitals.MaxHP,
+		StatedMaxHP:           statedMaxHP,
 		Mana:                  vitals.Mana,
 		MaxMana:               vitals.MaxMana,
 		Gold:                  gold.Carried,
@@ -328,7 +331,11 @@ func (p *ProbeReader) Snapshot() (result Snapshot) {
 
 	// Step 4: entities and hover only when Valid && Phase == in_game.
 	if snap.Valid && snap.Phase == GamePhaseInGame {
-		snap.Identity = p.stabilizeIdentity(p.readIdentityProbe(playerPtr, off))
+		identity := p.readIdentityProbe(playerPtr, off)
+		if identity.Valid && SupportsGameFeedProbe(off.D2RVersion) {
+			p.readDiagnosticDifficulty(moduleBase, &identity)
+		}
+		snap.Identity = p.stabilizeIdentity(identity)
 		p.logIdentityProbe(snap.Identity)
 		p.enrichPlayerSkills(playerPtr, off, &snap)
 		snap.ActiveWeaponSet = p.readActiveWeaponSetFromSkills(snap.PlayerSkills)

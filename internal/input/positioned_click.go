@@ -1,6 +1,7 @@
 package input
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -9,24 +10,33 @@ import (
 // ClickAt performs one client-relative plain click under the gameplay lease.
 // It refreshes geometry and rejects focus or size changes before sending input.
 func (c *Controller) ClickAt(clientX, clientY int, button MouseButton) error {
-	return c.positionedClick(clientX, clientY, nil, button)
+	return c.positionedClick(context.Background(), clientX, clientY, nil, button, 0)
+}
+
+// ClickAtAfterMove waits for the game to process the cursor move before clicking.
+// Cancellation, focus loss, or changed client geometry during the wait blocks the click.
+func (c *Controller) ClickAtAfterMove(ctx context.Context, clientX, clientY int, button MouseButton, settle time.Duration) error {
+	return c.positionedClick(ctx, clientX, clientY, nil, button, settle)
 }
 
 // ClickAtWithCtrlShift moves and performs exactly one Ctrl+Shift click under
 // one gameplay lease. Both modifiers and the mouse button are released on every
 // partial failure. Any release failure stops subsequent gameplay input.
 func (c *Controller) ClickAtWithCtrlShift(clientX, clientY int, button MouseButton) error {
-	return c.positionedClick(clientX, clientY, []Key{"ctrl", "shift"}, button)
+	return c.positionedClick(context.Background(), clientX, clientY, []Key{"ctrl", "shift"}, button, 0)
 }
 
-func (c *Controller) positionedClick(clientX, clientY int, modifiers []Key, button MouseButton) error {
+func (c *Controller) positionedClick(ctx context.Context, clientX, clientY int, modifiers []Key, button MouseButton, settle time.Duration) error {
 	if !isValidMouseButton(button) {
 		return fmt.Errorf("positioned click: %w", ErrInvalidMouseButton)
 	}
-	return c.withGameplayAction(func() error { return c.sendPositionedClick(clientX, clientY, modifiers, button) })
+	return c.withGameplayAction(func() error { return c.sendPositionedClick(ctx, clientX, clientY, modifiers, button, settle) })
 }
 
-func (c *Controller) sendPositionedClick(clientX, clientY int, modifiers []Key, button MouseButton) (err error) {
+func (c *Controller) sendPositionedClick(ctx context.Context, clientX, clientY int, modifiers []Key, button MouseButton, settle time.Duration) (err error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	c.mu.Lock()
 	win, bound := c.window, c.bound
 	c.mu.Unlock()
@@ -93,6 +103,23 @@ func (c *Controller) sendPositionedClick(clientX, clientY int, modifiers []Key, 
 	if err = c.mouse.MoveTo(pt.screenX, pt.screenY); err != nil {
 		return fmt.Errorf("positioned click move: %w", err)
 	}
+	if settle > 0 {
+		timer := time.NewTimer(settle)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+		}
+		afterMove, err := c.api.ClientArea(nativeWindow(win.Handle))
+		if err != nil {
+			return fmt.Errorf("refresh positioned click window after cursor move: %w", err)
+		}
+		if afterMove.Handle != fresh.Handle || afterMove.ClientLeft != fresh.ClientLeft || afterMove.ClientTop != fresh.ClientTop ||
+			afterMove.ClientWidth != fresh.ClientWidth || afterMove.ClientHeight != fresh.ClientHeight {
+			return fmt.Errorf("positioned click geometry changed after cursor move: %w", ErrInvalidClientArea)
+		}
+	}
 	for _, key := range modifiers {
 		// A failed sender may have delivered part of the OS transaction. Release
 		// every attempted key, including the one whose KeyDown returned an error.
@@ -109,6 +136,9 @@ func (c *Controller) sendPositionedClick(clientX, clientY int, modifiers []Key, 
 	}
 	if !c.api.IsForeground(nativeWindow(win.Handle)) {
 		return fmt.Errorf("positioned click before button: %w", ErrWindowNotForeground)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	mouseAttempted = true
 	if err = c.mouse.ButtonDown(button); err != nil {

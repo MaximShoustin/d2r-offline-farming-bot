@@ -7,6 +7,7 @@ import {
 import { getCatalog, getOperatorSettings, getRunAvailabilities, getRouteWorkflow, getStatus, type CatalogDTO, type LiveEvent, type OperatorSettingsDTO, type RouteWorkflowDTO, type RunCatalogEntry, type SelectionPreviewDTO, type StatusDTO } from "../api/generated";
 import "./app.css";
 import { RouteFeature } from "../features/routes/RouteFeature";
+import { ManualRouteCapture } from "../features/routes/components/ManualRouteCapture";
 import { PickitFeature } from "../features/pickit/PickitFeature";
 import { HistoryFeature } from "../features/history/HistoryFeature";
 import { GameStateFeature } from "../features/game-state/GameStateFeature";
@@ -62,6 +63,7 @@ function CoreApp() {
   const [onboardingStep, setOnboardingStep] = useState(() => readOnboardingResumeStep(8));
   const [target, setTarget] = useState<AppTarget>(() => targetFromHash(window.location.hash));
   const [status, setStatus] = useState<StatusDTO | null>(null);
+  const [gameFeedClearedThrough, setGameFeedClearedThrough] = useState(0);
   const [launch, setLaunch] = useState(browserLaunch);
   useEffect(() => {
     let active = true;
@@ -88,6 +90,7 @@ function CoreApp() {
   const [queueWarning, setQueueWarning] = useState("");
   const [preview, setPreview] = useState<SelectionPreviewDTO | null>(null);
   const [routeRefreshKey, setRouteRefreshKey] = useState(0);
+  const [routeBrowseCharacter, setRouteBrowseCharacter] = useState("");
   const [pickitRefreshKey, setPickitRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [sessionSummary, setSessionSummary] = useState<{ sessionID: string; durationMs: number } | null>(null);
@@ -368,6 +371,14 @@ function CoreApp() {
   const configuredQueue = storedFarmSettings?.queue ?? (status?.queue.default_entries ?? []);
   const compatibilityState = status?.compatibility?.state ?? "not_detected";
   const liveLocked = compatibilityState !== "compatible";
+  const readOnly = status?.compatibility.game_state_mode === "read_only";
+  const manualCapturePID = readOnly && status.compatibility.actual_version === "3.4.95032"
+    && status.d2r.state === "attached" && connection === "connected" ? status.d2r.pid : undefined;
+  const routeCharacter = liveLocked
+    ? catalog?.characters.find((entry) =>
+      entry.name.toLowerCase() === (routeBrowseCharacter || character || desktopSettings?.selected_character || "").toLowerCase()
+    )?.name ?? ""
+    : character;
   const farmReadyBlocked = !!farmCatalogEntry && farmCatalogEntry.selectable && !farmCatalogEntry.farm_ready;
   const inputHandoff = commandPending || (!!status && !editableStates.has(status.state));
   const inputNotReady = !!status && !inputHandoff && (!!status.input.paused || !!status.input.stopped || !status.input.enabled);
@@ -483,10 +494,13 @@ function CoreApp() {
           onResumeQueue={() => void submitResume()}
         />}
 
-        {target === "routes" && <>{liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
+        {target === "routes" && <>{readOnly ? <p role="status">{t("gameState.routesReadOnly")}</p> : liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={routeCharacter} onSelectedCharacterChange={liveLocked ? setRouteBrowseCharacter : (next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
+        {target === "routes" && manualCapturePID && routeCharacter.toLowerCase() === "klara" && <ManualRouteCapture key={manualCapturePID} />}
+        {target === "pickit" && readOnly && <p role="status">{t("gameState.pickitReadOnly")}</p>}
         {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
         {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
-        {target === "game-state" && <GameStateFeature status={status} />}
+        {target === "game-state" && <GameStateFeature status={status} clearedThrough={gameFeedClearedThrough} onClear={setGameFeedClearedThrough} />}
+        {target === "settings" && readOnly && <p role="status">{t("gameState.settingsReadOnly")}</p>}
         {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
         </>}
       </main>

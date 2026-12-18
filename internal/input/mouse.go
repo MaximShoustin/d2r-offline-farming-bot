@@ -8,7 +8,7 @@ import (
 const modifierClickHold = 40 * time.Millisecond
 
 const (
-	defaultMouseEdgeMargin   = 10
+	defaultMouseEdgeMargin = 10
 	// defaultMouseBottomMargin keeps gameplay clicks above the collapsed belt
 	// hover strip. 10 px still opened the potion panel; 48 px is a small extra
 	// gap without using the larger teleport playable-area clamp.
@@ -23,6 +23,8 @@ const (
 	MouseLeft MouseButton = "left"
 	// MouseRight is the secondary mouse button.
 	MouseRight MouseButton = "right"
+	// MouseMiddle is the wheel-press button.
+	MouseMiddle MouseButton = "middle"
 )
 
 // MouseSender sends low-level mouse move and button events to the OS.
@@ -41,7 +43,7 @@ type mousePoint struct {
 }
 
 func isValidMouseButton(button MouseButton) bool {
-	return button == MouseLeft || button == MouseRight
+	return button == MouseLeft || button == MouseRight || button == MouseMiddle
 }
 
 func clampMouseCoord(value, clientSize, minMargin, maxMargin int) (clamped int, wasClamped bool) {

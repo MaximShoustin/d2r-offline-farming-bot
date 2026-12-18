@@ -9,11 +9,13 @@ import (
 )
 
 const (
-	inputMouse                  = 0
-	mouseEventFLeftDown  uint32 = 0x0002
-	mouseEventFLeftUp    uint32 = 0x0004
-	mouseEventFRightDown uint32 = 0x0008
-	mouseEventFRightUp   uint32 = 0x0010
+	inputMouse                   = 0
+	mouseEventFLeftDown   uint32 = 0x0002
+	mouseEventFLeftUp     uint32 = 0x0004
+	mouseEventFRightDown  uint32 = 0x0008
+	mouseEventFRightUp    uint32 = 0x0010
+	mouseEventFMiddleDown uint32 = 0x0020
+	mouseEventFMiddleUp   uint32 = 0x0040
 )
 
 var (
@@ -96,6 +98,11 @@ func mouseButtonFlags(button MouseButton, release bool) (uint32, error) {
 			return mouseEventFRightUp, nil
 		}
 		return mouseEventFRightDown, nil
+	case MouseMiddle:
+		if release {
+			return mouseEventFMiddleUp, nil
+		}
+		return mouseEventFMiddleDown, nil
 	default:
 		return 0, fmt.Errorf("button %q: %w", button, ErrInvalidMouseButton)
 	}
