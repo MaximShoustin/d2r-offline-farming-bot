@@ -22,21 +22,76 @@ type GameFeedEvent struct {
 
 // GameFeedView holds the latest read and the bounded history of observed changes and inputs.
 type GameFeedView struct {
-	Snapshot *memory.Snapshot `json:"snapshot"`
-	Events   []GameFeedEvent  `json:"events"`
+	Snapshot  *memory.Snapshot `json:"snapshot"`
+	Events    []GameFeedEvent  `json:"events"`
+	RuneStash *RuneStashView   `json:"rune_stash,omitempty"`
+}
+
+// RuneStashView contains the last verified read of the Runes tab.
+type RuneStashView struct {
+	ReadAt time.Time        `json:"read_at"`
+	Runes  []RuneStashCount `json:"runes"`
+}
+
+// RuneStashCount reports the stored quantity for a catalog rune.
+type RuneStashCount struct {
+	Name  string `json:"name"`
+	Count uint32 `json:"count"`
 }
 
 // GameFeed collects local diagnostics across the desktop monitor and worker runtimes.
 // It retains observations in memory and does not participate in gameplay decisions.
 type GameFeed struct {
-	mu       sync.Mutex
-	latest   *memory.Snapshot
-	events   [gameFeedCapacity]GameFeedEvent
-	next     int
-	count    int
-	sequence uint64
+	mu                   sync.Mutex
+	latest               *memory.Snapshot
+	events               [gameFeedCapacity]GameFeedEvent
+	next                 int
+	count                int
+	sequence             uint64
+	runeStash            *RuneStashView
+	lastRuneStashAttempt time.Time
 	// cursorPickup holds the unit ID last seen moving from ground to cursor.
 	cursorPickup uint32
+}
+
+func (f *GameFeed) observeRuneStash(probe *memory.ProbeReader, snapshot memory.Snapshot) {
+	if !snapshot.Valid || !snapshot.UI.StashOpen {
+		return
+	}
+	now := time.Now()
+	f.mu.Lock()
+	if (f.runeStash != nil && now.Sub(f.runeStash.ReadAt) < time.Minute) ||
+		now.Sub(f.lastRuneStashAttempt) < 2*time.Second {
+		f.mu.Unlock()
+		return
+	}
+	f.lastRuneStashAttempt = now
+	f.mu.Unlock()
+	tab, err := probe.InspectCollectionTab(snapshot)
+	if err != nil || tab != string(world.StorageTabRunes) {
+		return
+	}
+	counts, err := probe.InspectCollectionCounts(snapshot)
+	if err != nil {
+		return
+	}
+	tab, err = probe.InspectCollectionTab(snapshot)
+	if err != nil || tab != string(world.StorageTabRunes) {
+		return
+	}
+	byID := make(map[uint32]uint32, len(counts))
+	for _, count := range counts {
+		byID[count.TxtFileNo] = count.Count
+	}
+	view := RuneStashView{ReadAt: time.Now()}
+	for _, item := range world.ItemCatalogEntries() {
+		if item.Type == "rune" {
+			view.Runes = append(view.Runes, RuneStashCount{Name: item.Name, Count: byID[item.TxtFileNo]})
+		}
+	}
+	f.mu.Lock()
+	f.runeStash = &view
+	f.mu.Unlock()
 }
 
 func (f *GameFeed) observeSnapshot(snapshot memory.Snapshot) {
@@ -169,7 +224,7 @@ func (f *GameFeed) View() GameFeedView {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	view := GameFeedView{Snapshot: f.latest, Events: make([]GameFeedEvent, f.count)}
+	view := GameFeedView{Snapshot: f.latest, Events: make([]GameFeedEvent, f.count), RuneStash: f.runeStash}
 	for i := range view.Events {
 		view.Events[i] = f.events[(f.next+gameFeedCapacity-1-i)%gameFeedCapacity]
 	}

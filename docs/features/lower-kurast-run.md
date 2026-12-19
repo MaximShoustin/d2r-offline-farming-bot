@@ -1,5 +1,17 @@
 # Lower-Kurast-Run
 
+## Desktop jobs
+
+In Dashboard, select **Add job**, enter the number of Lower Kurast attempts, and optionally give the job a title. Select **Run**, then focus D2R during the five-second countdown. Start from Klara's recorded Kurast Docks spawn on offline Hell with the waypoint panel closed. The job uses the verified route on D2R 3.4.95032 at players 7.
+
+The Dashboard shows processed attempts and provides Edit for ready jobs, Cancel during the countdown, and Stop during the job. Edit updates the saved title and attempt count. An unready game returns the job to Ready. History shows saved job results, including attempts that recovered or stopped. A safely recovered run failure counts toward the requested attempts. The job cannot share game input with the legacy queue.
+
+Use **Run** on any idle job to start a fresh batch or **Edit** to update the saved settings. Each execution retains its original title, attempt count, and results in History.
+
+History shows cropped rune icons with pickup and deposit quantities. Hover or focus an icon to see its name. The Dashboard shows the last verified Runes stash counts with a timestamp after the operator opens the Runes tab. [Diablo Wiki rune sheet](https://static.wikia.nocookie.net/diablo/images/d/db/Runes.jpg/revision/latest?cb=20150228111213)
+
+The desktop data root holds the local route binding at `configs/harvest/klara/` with `lower-kurast.yaml`, `spawn-waypoint.yaml`, and `chests.json`. Job definitions and results are stored in `harvest-jobs.json`. Both the route binding and results are local files.
+
 When fewer than 12 regular keys are verified in inventory, the harvest collects nearby keys from newly opened chests for the rest of that run, up to 36 total. It skips drops whose stack size cannot be verified or would put the total over 36. It checks that the inventory count increases, including when a pickup merges into an existing stack.
 
 The Routes page can capture a replacement Lower Kurast map from the read-only game feed. Start beside the live waypoint with its panel closed. At each of the six superchests, stand next to it and use **Mark nearest chest**. Finish beside the sixth chest to export a draft containing the waypoint, movement points, and marked chest positions. The filename includes the waypoint coordinates.
@@ -42,7 +54,11 @@ When Klara is below full life, the harvest town walk stops for one hover-confirm
 
 Harvest verifies each Teleport landing within 1.25 seconds. A failed Teleport ends the attempt immediately. If Klara is still alive in the verified session, the trial saves and exits, re-enters Hell once, and stops at the verified town spawn. Other failed actions save and exit to the character screen. Death or an unverifiable session ends the trial without recovery input.
 
-Lower Kurast movement and interaction checks monitor life while waiting for landings, chest confirmation, and rune pickup. Life below 90% or an unreadable maximum ends the attempt and triggers Save and Exit when Klara is still alive in the verified session.
+Lower Kurast movement and interaction checks monitor life while waiting for landings, chest confirmation, and rune pickup. Life below 70% or an unreadable maximum ends the attempt and triggers Save and Exit when Klara is still alive in the verified session.
+
+In batch mode, a stuck town walk, failed chest or pickup interaction, or interrupted stash handoff triggers a guarded restart when Klara's current session can be verified. The next attempt starts from the verified Kurast Docks spawn on Hell. The batch stops if Klara dies or recovery cannot verify the game state.
+
+A complete, stable read of the Runes tab can omit an empty rune slot. The harvest allows a first deposit in that case and requires the stored count to reach one and the selected rune to leave inventory.
 
 ## Überblick
 

@@ -171,6 +171,9 @@ func runKlaraLootPickup(parent context.Context, log *slog.Logger, proc *process.
 				}
 				if known && current.Location != world.ItemLocationGround && count > keysBefore {
 					log.Info("key pickup verified in inventory", "unit_id", runeItem.UnitID, "before", keysBefore, "after", count)
+					if result := harvestResult(ctx); result != nil {
+						result.Keys += count - keysBefore
+					}
 					return nil
 				}
 				continue
@@ -183,6 +186,8 @@ func runKlaraLootPickup(parent context.Context, log *slog.Logger, proc *process.
 				message := "rune pickup verified in inventory"
 				if klaraRareRing(current) {
 					message = "rare ring pickup verified in inventory"
+				} else if result := harvestResult(ctx); result != nil {
+					result.Runes = append(result.Runes, current.Name)
 				}
 				log.Info(message, "code", runeItem.Code, "unit_id", runeItem.UnitID, "position", current.Position)
 				return nil

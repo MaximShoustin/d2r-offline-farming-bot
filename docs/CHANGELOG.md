@@ -11,7 +11,13 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 - Refill regular keys from Lower Kurast chest drops when Klara has fewer than 12 keys, with a maximum of 36 per inventory.
 - Capture replacement Lower Kurast maps from the live waypoint and six manually marked chest stops.
 - Locate orange loot labels from the game screen and verify rune pickup within a two-second budget.
-- Abort isolated Lower Kurast actions below 90% life so the harvest can attempt an early Save and Exit.
+- Abort isolated Lower Kurast actions below 70% life so the harvest can attempt an early Save and Exit.
+- Save and Exit after a stuck harvest and resume from a verified Hell spawn when running a batch.
+- Allow the first deposit of a rune when the Runes tab omits its empty slot.
+- Hide unavailable farming and character controls when the desktop is in read-only mode.
+- Add editable Lower Kurast jobs to the Dashboard with a five-second countdown, cancellation, and job results in History.
+- Allow finished Lower Kurast jobs to run again and retain each batch in History.
+- Show rune icons in job history and the last verified Runes stash counts on the Dashboard.
 - End an isolated harvest on a failed Teleport and re-enter Hell once when Klara is still alive.
 - Visit Ormus when Klara is below full life and require verified full life before leaving Kurast Docks.
 - Route harvested runes to the Runes tab after the verified Hell restart, with count and inventory checks for each deposit.

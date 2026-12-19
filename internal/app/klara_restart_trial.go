@@ -19,6 +19,9 @@ func runKlaraRestartTrial(parent context.Context, log *slog.Logger, proc *proces
 	ctrl *input.Controller, window input.WindowInfo, ticks <-chan time.Time, before world.State, cast, recovery, exitOnly bool,
 ) error {
 	ref := filepath.Join("configs", "ui")
+	if root, ok := parent.Value(harvestRootKey{}).(string); ok {
+		ref = filepath.Join(root, ref)
+	}
 	offline := screenAnchor{name: "offline_selected", path: filepath.Join(ref, "offline-tab-selected.png"), rect: image.Rect(1148, 24, 1256, 48), maxMeanDifference: 0.045}
 	klara := screenAnchor{
 		name: "selected_klara", path: filepath.Join(ref, "characters", "klara-selected.png"), rect: phase16CharacterAnchorRect,
@@ -72,22 +75,32 @@ func runKlaraRestartTrial(parent context.Context, log *slog.Logger, proc *proces
 		return fmt.Errorf("restart trial requires enabled input and Diablo in the foreground")
 	}
 	if before.Phase != world.GamePhaseMenu {
-		if before.Area.ID == world.KurastDocks {
+		inTown := before.Area.ID == world.KurastDocks
+		if inTown {
 			check := before
 			check.UI.StashOpen = false
 			check.UI.InventoryOpen = false
+			check.UI.QuitMenuOpen = false
+			if recovery {
+				check.UI.NPCInteractOpen = false
+			}
 			if err := verifyKlaraTrialIdentity(check, world.KurastDocks); err != nil {
 				return err
 			}
-			if before.UI.WaypointOpen || before.Player.HP == 0 {
-				return fmt.Errorf("town restart requires a living character with the waypoint panel closed")
+			if before.Player.HP == 0 || len(before.ItemsByLocation(world.ItemLocationCursor)) != 0 ||
+				(!recovery && before.UI.WaypointOpen) {
+				return fmt.Errorf("town restart requires a living character and an empty cursor")
 			}
-			if before.UI.StashOpen || before.UI.InventoryOpen {
-				if err := ctrl.PressKey("esc"); err != nil {
-					return fmt.Errorf("town restart close stash: %w", err)
+			if before.UI.StashOpen || before.UI.InventoryOpen ||
+				(recovery && (before.UI.WaypointOpen || before.UI.NPCInteractOpen)) {
+				if before.UI.QuitMenuOpen {
+					return fmt.Errorf("town restart found conflicting panels")
 				}
-				if err := wait("stash closed", func(state world.State) (bool, error) {
-					return state.Valid && !state.UI.StashOpen && !state.UI.InventoryOpen && !state.UI.QuitMenuOpen, nil
+				if err := ctrl.PressKey("esc"); err != nil {
+					return fmt.Errorf("town restart close panel: %w", err)
+				}
+				if err := wait("town panel closed", func(state world.State) (bool, error) {
+					return state.Player.HP > 0 && verifyKlaraTrialIdentity(state, world.KurastDocks) == nil && !state.UI.WaypointOpen, nil
 				}); err != nil {
 					return err
 				}
@@ -101,7 +114,7 @@ func runKlaraRestartTrial(parent context.Context, log *slog.Logger, proc *proces
 		if err := wait("pause menu", func(state world.State) (bool, error) {
 			open := state.UI.QuitMenuOpen
 			state.UI.QuitMenuOpen = false
-			if recovery {
+			if recovery && !inTown {
 				if state.Player.HP == 0 {
 					return false, fmt.Errorf("harvest recovery stopped because Klara has no verified life")
 				}

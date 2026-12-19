@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   pauseAfterRun: vi.fn(), previewSelection: vi.fn(), resumeQueue: vi.fn(), startQueue: vi.fn(), stopAfterRun: vi.fn(), validateQueue: vi.fn(),
   confirmRouteMutation: vi.fn(), previewRouteMutation: vi.fn(), startRouteWorkflow: vi.fn(), finishRouteRecording: vi.fn(), getRouteLibrary: vi.fn(), getRouteCandidates: vi.fn(), getRecordingOptions: vi.fn(), getSystemRouteStatus: vi.fn(), getHotkeyHelp: vi.fn(), getRouteWorkflow: vi.fn(),
   getHistorySummary: vi.fn(), getHistoryComparisons: vi.fn(), getHistoryRuns: vi.fn(), getHistoryItems: vi.fn(), getGameFeed: vi.fn(),
+  getHarvestJobs: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("../api/client", async (importOriginal) => ({
@@ -19,7 +20,7 @@ vi.mock("../api/client", async (importOriginal) => ({
   startQueue: mocks.startQueue, stopAfterRun: mocks.stopAfterRun, validateQueue: mocks.validateQueue,
   confirmRouteMutation: mocks.confirmRouteMutation, previewRouteMutation: mocks.previewRouteMutation, startRouteWorkflow: mocks.startRouteWorkflow, finishRouteRecording: mocks.finishRouteRecording,
 }));
-vi.mock("../api/generated", () => ({ getCatalog: mocks.getCatalog, getStatus: mocks.getStatus, getRunAvailabilities: mocks.getRunAvailabilities, getOperatorSettings: mocks.getOperatorSettings, getRouteLibrary: mocks.getRouteLibrary, getRouteCandidates: mocks.getRouteCandidates, getRecordingOptions: mocks.getRecordingOptions, getSystemRouteStatus: mocks.getSystemRouteStatus, getHotkeyHelp: mocks.getHotkeyHelp, getRouteWorkflow: mocks.getRouteWorkflow, getHistorySummary: mocks.getHistorySummary, getHistoryComparisons: mocks.getHistoryComparisons, getHistoryRuns: mocks.getHistoryRuns, getHistoryItems: mocks.getHistoryItems }));
+vi.mock("../api/generated", () => ({ getCatalog: mocks.getCatalog, getStatus: mocks.getStatus, getRunAvailabilities: mocks.getRunAvailabilities, getOperatorSettings: mocks.getOperatorSettings, getRouteLibrary: mocks.getRouteLibrary, getRouteCandidates: mocks.getRouteCandidates, getRecordingOptions: mocks.getRecordingOptions, getSystemRouteStatus: mocks.getSystemRouteStatus, getHotkeyHelp: mocks.getHotkeyHelp, getRouteWorkflow: mocks.getRouteWorkflow, getHistorySummary: mocks.getHistorySummary, getHistoryComparisons: mocks.getHistoryComparisons, getHistoryRuns: mocks.getHistoryRuns, getHistoryItems: mocks.getHistoryItems, getHarvestJobs: mocks.getHarvestJobs }));
 vi.mock("../features/routes/RouteFeature", () => ({ RouteFeature: ({ selectedCharacter, onReturnToOnboarding }: { selectedCharacter: string; onReturnToOnboarding?: () => void }) => <section><h1>Routen</h1><p>Routen-Kontext {selectedCharacter}</p>{onReturnToOnboarding && <button onClick={onReturnToOnboarding}>Zurück zur Einrichtung</button>}</section> }));
 vi.mock("../features/onboarding/OnboardingFeature", () => ({ OnboardingFeature: () => <section><h1>First-Run-Assistent</h1></section> }));
 vi.mock("../features/pickit/PickitFeature", () => ({ PickitFeature: ({ selectedCharacter }: { selectedCharacter: string }) => <section><h1>Pickit</h1><p>Pickit-Kontext {selectedCharacter}</p></section> }));
@@ -244,19 +245,19 @@ describe("App", () => {
       input: { enabled: false, paused: false, stopped: false },
     });
     render(<App />);
-    const warning = await screen.findByRole("alert", { name: "Read-only game state is available" });
-    expect(warning).toHaveTextContent("Automation: Not supported yet");
-    expect(warning).toHaveTextContent("Waiting for live game data");
+    expect(await screen.findByRole("button", { name: "Add job" })).toBeInTheDocument();
+    expect(screen.queryByText("Read-only game state is available")).not.toBeInTheDocument();
+    expect(screen.queryByText("Selected character")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start farming" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Performance")).not.toBeInTheDocument();
     expect(screen.getByText("Live difficulty unverified")).toBeInTheDocument();
-    expect(warning.querySelector('a[href="#game-state"]')).toBeInTheDocument();
     mocks.getGameFeed.mockResolvedValueOnce({ snapshot: { Valid: true, Identity: { DifficultyOK: true, Difficulty: 2 } }, events: [] });
     await waitFor(() => expect(mocks.connect).toHaveBeenCalledOnce());
     const onConnection = mocks.connect.mock.calls[0][2] as (state: string) => void;
     await act(async () => onConnection("connected"));
-    expect(await screen.findByText(/Live game data/)).toBeInTheDocument();
-    expect(screen.getByText("Live difficulty: Hell")).toBeInTheDocument();
+    expect(await screen.findByText("Live difficulty: Hell")).toBeInTheDocument();
     await act(async () => onConnection("disconnected"));
-    expect(warning).toHaveTextContent("Waiting for live game data");
+    expect(screen.getByText("Live difficulty unverified")).toBeInTheDocument();
   });
 
   it("zeigt gesperrte Charaktere und sendet nur eine freigegebene Auswahl", async () => {

@@ -20,6 +20,7 @@ import { Button, Dialog, PageHeader, StateMessage, StatusBadge } from "./ui";
 import { isRunStartable, queueStartErrorText, selectionErrorText } from "./runReasons";
 import { terminalWorkflowStates } from "../features/routes/routePresentation";
 import { DashboardFeature } from "../features/dashboard/DashboardFeature";
+import { HarvestJobHistory } from "../features/dashboard/HarvestJobs";
 import { SessionSummaryDialog, sessionSummaryFromTransition } from "../features/dashboard/SessionSummaryDialog";
 import { AppSelectionProvider, useAppSelectionState } from "./AppSelectionContext";
 import { CharacterUnlock } from "../features/characters/CharacterUnlock";
@@ -433,7 +434,7 @@ function CoreApp() {
           {navigation.map(({ target: itemTarget, icon: Icon }) => <a key={itemTarget} href={`#${itemTarget}`} aria-current={target === itemTarget ? "page" : undefined}><Icon aria-hidden="true" size={19} /><span>{t(`navigation.${itemTarget}`)}</span></a>)}
         </nav>
         {/* Auf der Einstellungsseite übernimmt die Charakterleiste Auswahl und Schwierigkeit; der Shell-Kontext entfällt dort. */}
-        {target !== "settings" && <div className="sidebar-context">
+        {!readOnly && target !== "settings" && <div className="sidebar-context">
           <strong>{t("sidebar.selectedCharacter")}</strong>
           <label>{t("sidebar.character")}<select value={character} onChange={(event) => {
             const next = event.target.value;
@@ -444,7 +445,7 @@ function CoreApp() {
           {!sessionSelectionLocked && confirmedSelection && !draftDiffers && <small className="sidebar-context-confirmed">{t("sidebar.activeInD2R")}</small>}
           {draftDiffers && <small className="sidebar-context-pending">{t("sidebar.notActiveInD2R")}</small>}
         </div>}
-        {!onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
+        {!readOnly && !onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
           lockedReason={settingsDirty ? t("characters.unlockUnsaved") : selectionLocked || routeWorkflowBusy ? t("characters.unlockSession") : liveLocked || inputNotReady ? t("characters.unlockInput") : ""}
           onChanged={async () => { await refreshAfterCommand(); setUnlockRevision((revision) => revision + 1); }}
           onConfigure={(name) => { selectCharacter(name, storedCharacterSettings(operatorSettings, catalog, name)?.last_difficulty); window.location.hash = "settings"; }} />}
@@ -498,8 +499,9 @@ function CoreApp() {
         {target === "routes" && manualCapturePID && routeCharacter.toLowerCase() === "klara" && <ManualRouteCapture key={manualCapturePID} />}
         {target === "pickit" && readOnly && <p role="status">{t("gameState.pickitReadOnly")}</p>}
         {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
-        {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
+        {target === "history" && !readOnly && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
         {target === "game-state" && <GameStateFeature status={status} clearedThrough={gameFeedClearedThrough} onClear={setGameFeedClearedThrough} />}
+        {target === "history" && <>{readOnly && <PageHeader compact title={t("navigation.history")} />}<HarvestJobHistory /></>}
         {target === "settings" && readOnly && <p role="status">{t("gameState.settingsReadOnly")}</p>}
         {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
         </>}

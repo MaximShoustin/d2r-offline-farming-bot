@@ -44,8 +44,38 @@ func klaraDepositReader(proc *process.Service, probe *memory.ProbeReader, ctrl *
 				return state, count.Count, nil
 			}
 		}
-		return world.State{}, 0, fmt.Errorf("rune deposit could not verify the stored count for %s", code)
+		// A complete, stable collection can omit empty rune slots. A first
+		// deposit still requires the new count and inventory removal to agree.
+		return state, 0, nil
 	}
+}
+
+func runKlaraOpenStashRuneTrial(ctx context.Context, log *slog.Logger, proc *process.Service, probe *memory.ProbeReader,
+	ctrl *input.Controller, ticks <-chan time.Time, cast bool, code string,
+) error {
+	read := klaraDepositReader(proc, probe, ctrl, cast, code)
+	state, count, err := read()
+	if err != nil {
+		return err
+	}
+	var target world.Item
+	for _, item := range state.InventoryItems() {
+		if item.Type != "rune" || item.Code != code {
+			continue
+		}
+		if target.UnitID != 0 {
+			return fmt.Errorf("trial requires exactly one inventory rune matching %s", code)
+		}
+		target = item
+	}
+	if target.UnitID == 0 {
+		return fmt.Errorf("trial found no inventory rune matching %s", code)
+	}
+	log.Info("rune deposit preflight passed", "code", code, "input", cast, "unit_id", target.UnitID, "stored", count)
+	if !cast {
+		return nil
+	}
+	return depositKlaraRune(ctx, log, ctrl, ticks, read, target, count)
 }
 
 func runKlaraAmnDepositTrial(parent context.Context, log *slog.Logger, proc *process.Service, probe *memory.ProbeReader,
@@ -162,6 +192,9 @@ func depositKlaraRune(parent context.Context, log *slog.Logger, ctrl *input.Cont
 				}
 			}
 			log.Info("rune deposit verified", "code", target.Code, "unit_id", target.UnitID, "before", count, "after", stored)
+			if result := harvestResult(ctx); result != nil {
+				result.Deposits = append(result.Deposits, target.Name)
+			}
 			return nil
 		}
 		if stored != count && stored != count+1 {

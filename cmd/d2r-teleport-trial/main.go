@@ -31,7 +31,7 @@ func main() {
 	simulateMiss := flag.Bool("simulate-teleport-miss", false, "with -harvest-once, test recovery at the waypoint without casting")
 	stashWalk := flag.Bool("stash-walk", false, "walk from the Kurast Docks spawn to the stash and open it once")
 	selectRunes := flag.Bool("select-runes", false, "select and verify the Runes tab from the open Basic stash")
-	stashRune := flag.String("stash-rune", "", "with -stash-walk, deposit one existing inventory rune with this exact code")
+	stashRune := flag.String("stash-rune", "", "with -stash-walk or -amn-deposit, deposit one inventory rune with this exact code")
 	healOnly := flag.Bool("heal-only", false, "walk to Ormus if injured and stop after full life is verified")
 	offline := flag.Bool("offline", false, "confirm the active game is offline")
 	flag.Parse()
@@ -45,7 +45,7 @@ func main() {
 		(*harvest && (*townWalk == "" || *cycle || *chest || *remaining || *pickup || *deposit)) ||
 		(*stashWalk && (*townWalk == "" || *harvest || *cycle || *chest || *remaining || *pickup || *deposit || *stash)) ||
 		(*selectRunes && (*townWalk != "" || *restart || *walkthrough || *remaining || *pickup || *deposit || *stash)) ||
-		(*stashRune != "" && !*stashWalk) || ((*simulateMiss || *nextSpawn) && !*harvest) ||
+		(*stashRune != "" && !*stashWalk && !*deposit) || ((*simulateMiss || *nextSpawn) && !*harvest) ||
 		(*docksRune != "" && (*townWalk != "" || *walkthrough || *restart || *remaining || *pickup || *stash || *deposit || *selectRunes)) ||
 		(*healOnly && (*townWalk == "" || *harvest || *cycle || *chest || *stashWalk)) {
 		fmt.Fprintln(os.Stderr, "Specify -route. A live trial requires -cast -offline. Use -town-walk with either -movement-cycle or -first-chest.")

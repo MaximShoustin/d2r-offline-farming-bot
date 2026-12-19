@@ -10,6 +10,8 @@ import { farmReadyReasonText } from "../characters/characterReasonText";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardStats } from "./DashboardStats";
 import { FarmingPanel } from "./FarmingPanel";
+import { HarvestJobsPanel } from "./HarvestJobs";
+import { RuneIcons } from "./RuneIcons";
 import { ActiveRunPanel } from "./ActiveRunPanel";
 import { dashboardRunName } from "./dashboardText";
 import "./dashboard.css";
@@ -62,7 +64,7 @@ export function DashboardFeature(props: Props) {
   const [setupCharacter, setSetupCharacter] = useState("");
   const readOnly = status?.compatibility.game_state_mode === "read_only";
   const attachedPID = readOnly && status?.d2r.state === "attached" ? status.d2r.pid : undefined;
-  const [liveFeed, setLiveFeed] = useState<{ pid: number; snapshot: GameFeed["snapshot"] }>();
+  const [liveFeed, setLiveFeed] = useState<{ pid: number; feed: GameFeed }>();
   useEffect(() => {
     if (!attachedPID || connection !== "connected") return;
     const controller = new AbortController();
@@ -70,7 +72,7 @@ export function DashboardFeature(props: Props) {
     async function refresh() {
       try {
         const feed = await getGameFeed(controller.signal);
-        if (!controller.signal.aborted && attachedPID) setLiveFeed({ pid: attachedPID, snapshot: feed.snapshot });
+        if (!controller.signal.aborted && attachedPID) setLiveFeed({ pid: attachedPID, feed });
       } catch {
         if (!controller.signal.aborted) setLiveFeed(undefined);
       } finally {
@@ -84,7 +86,9 @@ export function DashboardFeature(props: Props) {
       setLiveFeed(undefined);
     };
   }, [attachedPID, connection]);
-  const liveSnapshot = liveFeed && liveFeed.pid === attachedPID && connection === "connected" ? liveFeed.snapshot : null;
+  const currentFeed = liveFeed && liveFeed.pid === attachedPID && connection === "connected" ? liveFeed.feed : undefined;
+  const liveSnapshot = currentFeed?.snapshot ?? null;
+  const runeStash = currentFeed?.rune_stash;
   const liveDifficulty = gameFeedDifficulty(liveSnapshot);
   const viewedCatalogEntry = catalog?.characters.find((entry) => entry.name === character);
   const viewedFarmReadyBlocked = !!viewedCatalogEntry && viewedCatalogEntry.selectable && !viewedCatalogEntry.farm_ready;
@@ -109,34 +113,37 @@ export function DashboardFeature(props: Props) {
       activeRunName={activeRunName}
     />
 
-    {status && !["idle", "idle_in_game", "stopped_error"].includes(status.state) && <ActiveRunPanel status={status} runName={activeRunName ?? nextRunName} hotkeys={hotkeys} commandPending={commandPending} resumeLocked={commandPending || liveLocked} onResume={onResumeQueue} />}
+    {!readOnly && status && !["idle", "idle_in_game", "stopped_error"].includes(status.state) && <ActiveRunPanel status={status} runName={activeRunName ?? nextRunName} hotkeys={hotkeys} commandPending={commandPending} resumeLocked={commandPending || liveLocked} onResume={onResumeQueue} />}
 
     {!readOnly && needsFirstRoute && <section className="first-route-cta"><div><p className="eyebrow">{t("dashboard.setup.continue")}</p><h2>{t("dashboard.setup.firstRouteTitle")}</h2><p>{t("dashboard.setup.firstRouteDetail")}</p></div><Button onClick={() => onOpenRoutes("countess")}>{t("dashboard.setup.firstRouteTitle")}</Button></section>}
     {error && <StateMessage kind="error" title={t("dashboard.setup.statusFailed")}>{error}</StateMessage>}
     {!error && !status && <StateMessage kind="loading" title={t("dashboard.setup.connectingTitle")}>{t("dashboard.setup.connectingDetail")}</StateMessage>}
-    {status && liveLocked && <section className="compatibility-block" role="alert" aria-labelledby="compatibility-title">
+    {status && liveLocked && !readOnly && <section className="compatibility-block" role="alert" aria-labelledby="compatibility-title">
       <CircleAlert aria-hidden="true" size={28} />
-      {readOnly ? <div>
-        <h2 id="compatibility-title">{t("gameState.readOnlyAvailable")}</h2>
-        <p>{t("gameState.readOnlyVersionLabel", { version: status.compatibility.actual_version })}{" · "}{t(liveSnapshot?.Valid === true ? "gameState.snapshotLive" : "gameState.snapshotWaiting")}</p>
-        <p>{t("gameState.notSupportedYet")}</p>
-        <a href="#game-state">{t("navigation.game-state")}</a>
-      </div> : <div>
+      <div>
         <h2 id="compatibility-title">{t("dashboard.setup.d2rNotReady")}</h2>
         <p>{t("dashboard.setup.d2rNotReadyDetail")}</p>
         <small>{compatibilityMessage(compatibilityState, t)}</small>
-      </div>}
+      </div>
     </section>}
     {!readOnly && catalog && viewedCatalogEntry && !viewedCatalogEntry.selectable && !(viewedCatalogEntry.reasons ?? []).includes("character_class_unsupported") && status && <StateMessage kind="error" title={t("dashboard.setup.characterNotConfigured", { character: viewedCatalogEntry.name })}>{characterAvailabilityText(viewedCatalogEntry, catalog, t)} <Button variant="secondary" onClick={() => setSetupCharacter(viewedCatalogEntry.name)}>{t("dashboard.setup.configureCharacter")}</Button></StateMessage>}
     {!readOnly && viewedFarmReadyBlocked && <StateMessage kind="error" title={t("dashboard.setup.characterNotFarmReady")}>{(viewedCatalogEntry.farm_ready_reasons ?? []).map((reason) => farmReadyReasonText(reason, t)).join(" ") || t("dashboard.setup.bindingsOrInventoryMissing")} <a href="#settings">{t("dashboard.setup.openCharacterSettings")}</a>{status && <Button variant="secondary" onClick={() => setSetupCharacter(viewedCatalogEntry.name)}>{t("dashboard.setup.configureCharacter")}</Button>}</StateMessage>}
     {!readOnly && setupCharacter && status && catalog && <CharacterSetupWizard character={setupCharacter} catalog={catalog} status={status} mode="dashboard" onChanged={onRefresh} />}
 
-    {startFailureText && <StateMessage kind="error" title={t("dashboard.setup.farmingStartFailed")}>{startFailureText}</StateMessage>}
-    {queueWarning && <StateMessage kind="error" title={t("dashboard.setup.queueNotice")}>{queueWarning}</StateMessage>}
+    {!readOnly && startFailureText && <StateMessage kind="error" title={t("dashboard.setup.farmingStartFailed")}>{startFailureText}</StateMessage>}
+    {!readOnly && queueWarning && <StateMessage kind="error" title={t("dashboard.setup.queueNotice")}>{queueWarning}</StateMessage>}
     {!readOnly && inputNotReady && !startFailureText && <StateMessage kind="error" title={t("dashboard.setup.inputNotReady")}>{t("dashboard.setup.inputNotReadyDetail")}</StateMessage>}
     {routeWorkflowBusy && <StateMessage kind="error" title={t("dashboard.setup.routeWorkflowActive")}>{t("dashboard.setup.routeWorkflowActiveDetail")}</StateMessage>}
+    <HarvestJobsPanel />
+    {readOnly && <section className="dashboard-panel harvest-jobs" aria-labelledby="rune-stash-title">
+      <h2 id="rune-stash-title">Runes stash</h2>
+      {runeStash ? <>
+        <p>Last verified <time dateTime={runeStash.read_at}>{new Date(runeStash.read_at).toLocaleString()}</time></p>
+        <RuneIcons runes={runeStash.runes} stash />
+      </> : <p>Open the Runes stash tab in D2R to read its counts.</p>}
+    </section>}
 
-    <DashboardStats refreshKey={props.historyRefreshKey} character={character} difficulty={props.difficulty} runNames={Object.fromEntries((catalog?.runs ?? selectionRuns ?? []).map((run) => [run.run_id, dashboardRunName(run.run_id, t)]))} farming={<FarmingPanel
+    {!readOnly && <DashboardStats refreshKey={props.historyRefreshKey} character={character} difficulty={props.difficulty} runNames={Object.fromEntries((catalog?.runs ?? selectionRuns ?? []).map((run) => [run.run_id, dashboardRunName(run.run_id, t)]))} farming={<FarmingPanel
         status={status}
         character={character}
         difficulty={props.difficulty}
@@ -146,7 +153,7 @@ export function DashboardFeature(props: Props) {
         startLocked={queueStartLocked}
         commandPending={commandPending}
         onStart={onStartQueue}
-      />} />
+      />} />}
   </div>;
 }
 

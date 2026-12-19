@@ -143,6 +143,7 @@ func (rt *Runtime) pollGameFeedDiagnostic(state *runState, version string) {
 	// Keep the diagnostic world out of supervisor and input decisions.
 	snapshot := state.gameFeedProbe.Snapshot()
 	feed.observeSnapshot(snapshot)
+	feed.observeRuneStash(state.gameFeedProbe, snapshot)
 	current := world.FromSnapshot(snapshot)
 	feed.observeWorld(state.gameFeedPrevious, current)
 	state.gameFeedPrevious = current

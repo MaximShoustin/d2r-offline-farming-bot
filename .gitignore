@@ -60,4 +60,6 @@ desktop.ini
 /tmp/
 /.tmp/
 /configs/diagnostics
+/configs/harvest/klara/
+/harvest-jobs.json
 /output.af-tech-quiz/

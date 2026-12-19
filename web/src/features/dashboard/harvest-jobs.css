@@ -1,0 +1,13 @@
+.harvest-jobs { margin-block: 1rem; }
+.harvest-job-list { list-style: none; margin: 0; padding: 0; }
+.harvest-job-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 0; border-top: 1px solid currentColor; }
+.harvest-job-list small { display: block; }
+.harvest-job-dialog { color: inherit; background: var(--surface, #20242b); border: 1px solid currentColor; border-radius: .65rem; width: min(28rem, calc(100vw - 2rem)); }
+.harvest-job-dialog::backdrop { background: #0009; }
+.harvest-job-dialog form, .harvest-job-dialog label { display: grid; gap: .5rem; }
+.harvest-job-dialog form { gap: 1rem; padding: .5rem; }
+.harvest-job-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.harvest-jobs details { padding: .75rem 0; }
+.harvest-jobs summary { cursor: pointer; }
+.harvest-attempt-list > li { display: block; min-width: 0; overflow-wrap: anywhere; }
+.harvest-attempt-list > li > strong { margin-inline-end: .5rem; }

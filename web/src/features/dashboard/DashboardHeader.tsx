@@ -36,14 +36,13 @@ export function DashboardHeader({ status, connection, character, difficultyLabel
         <p className="dashboard-kicker">{t("dashboard.header.kicker")}</p>
         <h1>{readOnly ? t("navigation.dashboard") : activeRunName ? t("dashboard.header.runActive", { run: activeRunName }) : character ? t("dashboard.header.characterReady", { character }) : t("dashboard.header.prepare")}</h1>
         {readOnly ? <>
-          {character && <p>{t("gameState.configuredRun", { character, difficulty: difficultyLabel })}</p>}
           <p>{liveDifficultyLabel ? t("gameState.difficultyLive", { difficulty: liveDifficultyLabel }) : t("gameState.difficultyUnverified")}</p>
         </> : <p>{character ? t("dashboard.header.context", { difficulty: difficultyLabel }) : t("dashboard.header.chooseCharacter")}</p>}
       </div>
       <div className="dashboard-readiness" aria-label={t("dashboard.header.readiness")}>
         <span className={connected ? "is-ready" : "is-warning"}>{connected ? <Wifi aria-hidden="true" size={15} /> : <WifiOff aria-hidden="true" size={15} />}{connected ? t("dashboard.header.connected") : t("dashboard.header.connectionMissing")}</span>
         <span className={d2rReady ? "is-ready" : "is-warning"}><Gamepad2 aria-hidden="true" size={15} />{t(gameReadiness)}</span>
-        <span className={inputReady ? "is-ready" : "is-warning"}><ShieldCheck aria-hidden="true" size={15} />{inputReady ? t("dashboard.header.inputReady") : t("dashboard.header.inputLocked")}</span>
+        {!readOnly && <span className={inputReady ? "is-ready" : "is-warning"}><ShieldCheck aria-hidden="true" size={15} />{inputReady ? t("dashboard.header.inputReady") : t("dashboard.header.inputLocked")}</span>}
         {!readOnly && status?.world.valid && !!status.world.area_id && <span><MapPin aria-hidden="true" size={15} />{gameAreaName(status.world.area_id, status.world.area_name ?? "", i18n.resolvedLanguage)}</span>}
       </div>
     </header>

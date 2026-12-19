@@ -76,6 +76,9 @@ func runKlaraChestTrial(parent context.Context, log *slog.Logger, proc *process.
 		}
 		if observeUntil.IsZero() {
 			log.Info("chest opened", "unit_id", unitID, "position", position)
+			if result := harvestResult(ctx); result != nil {
+				result.Chests++
+			}
 			observeUntil = time.Now().Add(2 * time.Second)
 		}
 		for _, item := range state.GroundItems() {

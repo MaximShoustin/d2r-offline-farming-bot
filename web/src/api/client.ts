@@ -1,6 +1,18 @@
 import { ApiError, apiErrorFromResponse, captureCharacterSelection as captureCharacterSelectionGenerated, confirmCharacterSetup as confirmCharacterSetupGenerated, confirmHistoryDeleteAll as confirmHistoryDeleteAllGenerated, createDiagnosticBundle as createDiagnosticBundleGenerated, previewHistoryDeleteAll as previewHistoryDeleteAllGenerated, resetOperatorSettings as resetOperatorSettingsGenerated, updateOperatorSettings as updateOperatorSettingsGenerated, type CharacterSelectionCaptureRequest, type CharacterSetupConfirmRequest, type CharacterSetupPreviewDTO, type CommandResponse, type DiagnosticBundleDTO, type DiagnosticBundleRequest, type HistoryDeleteConfirmRequest, type HistoryDeletePreviewDTO, type HistoryDeleteResultDTO, type OperatorSettingsChangeDTO, type OperatorSettingsMutationRequest, type OperatorSettingsResetRequest, type PickitAssignmentUpdateRequest, type PickitAssignmentsDTO, type PickitCreateRequest, type PickitDeleteRequest, type PickitDeleteResultDTO, type PickitDuplicateRequest, type PickitProfileDTO, type PickitUpdateRequest, type QueueValidationDTO, type RouteMutationPreviewDTO, type RouteWorkflowDTO, type SelectionPreviewDTO } from "./generated";
 
+import { controlHarvestJob, createHarvestJob, editHarvestJob } from "./generated";
+
 let controlToken = "";
+
+export async function saveHarvestJob(title: string, attempts: number, id?: string) {
+  const request = { route: "lower-kurast" as const, title, attempts };
+  const token = await ensureControlToken();
+  return id ? editHarvestJob(id, request, token) : createHarvestJob(request, token);
+}
+
+export async function changeHarvestJob(id: string, action: "start" | "stop") {
+  return controlHarvestJob(id, action, await ensureControlToken());
+}
 
 export function consumeBootstrapToken(location: Location = window.location): string {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -28,6 +40,7 @@ export function controlHeaders(): HeadersInit {
 
 export interface GameFeed {
   snapshot: Record<string, unknown> | null;
+  rune_stash?: { read_at: string; runes: Array<{ name: string; count: number }> };
   events: Array<{ sequence: number; at: string; source: string; action: string; data: unknown; error?: string }>;
 }
 

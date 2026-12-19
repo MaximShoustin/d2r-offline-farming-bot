@@ -15,6 +15,113 @@
     }
   ],
   "paths": {
+    "/api/v1/jobs/{jobID}/edit": {
+      "post": {
+        "summary": "Edit a ready harvest job",
+        "parameters": [
+          {"name": "jobID", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HarvestJobCreateRequest"}}}
+        },
+        "responses": {
+          "200": {"description": "Updated job", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HarvestJobDTO"}}}},
+          "409": {"description": "Job is not editable"}
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "summary": "List saved harvest jobs and results",
+        "responses": {
+          "200": {
+            "description": "Jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HarvestJobDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save a harvest job",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarvestJobCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarvestJobDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobID}/start": {
+      "post": {
+        "summary": "Start a harvest job",
+        "parameters": [
+          {
+            "name": "jobID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "Job state conflict"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{jobID}/stop": {
+      "post": {
+        "summary": "Stop a harvest job",
+        "parameters": [
+          {
+            "name": "jobID",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "Job state conflict"
+          }
+        }
+      }
+    },
     "/api/v1/status": {
       "get": {
         "operationId": "getStatus",
@@ -1727,6 +1834,121 @@
       }
     },
     "schemas": {
+      "HarvestAttemptDTO": {
+        "type": "object",
+        "required": [
+          "number",
+          "seconds",
+          "chests",
+          "keys",
+          "runes",
+          "deposits",
+          "recovered"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "chests": {
+            "type": "integer"
+          },
+          "keys": {
+            "type": "integer"
+          },
+          "runes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recovered": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HarvestJobDTO": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "route",
+          "attempts",
+          "state",
+          "results"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "countdown_deadline": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "finished_at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestAttemptDTO"
+            }
+          }
+        }
+      },
+      "HarvestJobCreateRequest": {
+        "type": "object",
+        "required": [
+          "route",
+          "title",
+          "attempts"
+        ],
+        "properties": {
+          "route": {
+            "enum": [
+              "lower-kurast"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "StatusDTO": {
         "type": "object",
         "required": [

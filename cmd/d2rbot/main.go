@@ -237,7 +237,7 @@ func runWithDataRoot(configPath, dataRoot string, opts app.Options) error {
 	}
 	if opts.Desktop && opts.DesktopHandshakePipe == "" {
 		// Browser-only mode never constructs a game runtime or wires game actions.
-		return runDesktopAPI(cfg, nil, operatorSettings, loadoutResolver, "")
+		return runDesktopAPI(cfg, nil, operatorSettings, loadoutResolver, "", "")
 	}
 	if opts.SessionInspect {
 		plan, planErr := app.ResolveSessionPlan(cfg, opts)
@@ -293,7 +293,7 @@ func runWithDataRoot(configPath, dataRoot string, opts app.Options) error {
 		}
 	}()
 	if opts.Desktop {
-		return runDesktopAPI(cfg, rt, operatorSettings, loadoutResolver, opts.DesktopHandshakePipe)
+		return runDesktopAPI(cfg, rt, operatorSettings, loadoutResolver, opts.DesktopHandshakePipe, dataRoot)
 	}
 
 	if opts.StorageInspect != "" {
@@ -371,7 +371,7 @@ func validateReplayMode(opts app.Options, dataRoot string) error {
 	return nil
 }
 
-func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.OperatorSettingsStore, loadoutResolver *app.CharacterLoadoutResolver, desktopHandshakePipe string) error {
+func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.OperatorSettingsStore, loadoutResolver *app.CharacterLoadoutResolver, desktopHandshakePipe, dataRoot string) error {
 	assets, err := apiui.FS()
 	if err != nil {
 		return err
@@ -395,7 +395,16 @@ func runDesktopAPI(cfg *config.Config, rt *app.Runtime, operatorSettings *app.Op
 		feed = rt.Options.GameFeed
 		backend.Update(rt.CurrentUIStatus(""), app.SupervisorSnapshot{State: app.SupervisorStateIdle})
 	}
-	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: logger, Events: publisher, GameFeed: feed})
+	var jobs *app.HarvestJobs
+	if dataRoot != "" && rt != nil {
+		jobs, err = app.OpenHarvestJobs(filepath.Join(dataRoot, "harvest-jobs.json"), app.KlaraHarvestJobRunner{
+			Root: dataRoot, Log: logger, Idle: backend.HarvestJobAvailable,
+		})
+		if err != nil {
+			logger.Error("Harvest jobs unavailable", "error", err)
+		}
+	}
+	server, err := api.New(api.Config{Backend: backend, Assets: assets, Logger: logger, Events: publisher, GameFeed: feed, HarvestJobs: jobs})
 	if err != nil {
 		return err
 	}
