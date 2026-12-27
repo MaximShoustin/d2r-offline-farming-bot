@@ -41,7 +41,10 @@ func (r KlaraHarvestJobRunner) CheckReady(ctx context.Context) error {
 
 // RunAttempt executes one guarded harvest and reports verified milestones.
 func (r KlaraHarvestJobRunner) RunAttempt(ctx context.Context) HarvestAttempt {
-	result := HarvestAttempt{Runes: []string{}, Deposits: []string{}}
+	rings, amulets := 0, 0
+	smallCharms, grandCharms := 0, 0
+	result := HarvestAttempt{Runes: []string{}, Deposits: []string{}, Rings: &rings, Amulets: &amulets,
+		SmallCharmsFound: &smallCharms, GrandCharmsFound: &grandCharms}
 	if err := r.run(context.WithValue(ctx, harvestResultKey{}, &result), true); err != nil {
 		result.Reason = err.Error()
 	}
@@ -50,6 +53,13 @@ func (r KlaraHarvestJobRunner) RunAttempt(ctx context.Context) HarvestAttempt {
 
 func (r KlaraHarvestJobRunner) run(ctx context.Context, cast bool) error {
 	dir := filepath.Join(r.Root, "configs", "harvest", "klara")
+	cells, configured, err := loadKlaraLootCells(dir)
+	if err != nil {
+		return err
+	}
+	if configured {
+		ctx = context.WithValue(ctx, klaraLootCellsKey{}, cells)
+	}
 	ctx = context.WithValue(ctx, harvestRootKey{}, r.Root)
 	return RunKlaraTeleportTrial(ctx, r.Log,
 		filepath.Join(dir, "lower-kurast.yaml"), filepath.Join(dir, "spawn-waypoint.yaml"), "", "",

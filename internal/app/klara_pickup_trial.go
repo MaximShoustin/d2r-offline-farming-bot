@@ -54,7 +54,7 @@ func runKlaraDocksPickup(ctx context.Context, log *slog.Logger, proc *process.Se
 	var target world.Item
 	nearest := 0.0
 	for _, item := range state.GroundItems() {
-		if item.Type != "rune" || item.Code != code {
+		if item.Code != code || (item.Type != "rune" && !klaraPersonalLoot(item)) {
 			continue
 		}
 		distance := world.Distance(state.Player.Position, item.Position)
@@ -65,15 +65,15 @@ func runKlaraDocksPickup(ctx context.Context, log *slog.Logger, proc *process.Se
 			continue
 		}
 		if target.UnitID != 0 {
-			return fmt.Errorf("Docks pickup requires exactly one nearby ground rune matching %s", code)
+			return fmt.Errorf("Docks pickup requires exactly one nearby ground item matching %s", code)
 		}
 		target = item
 	}
 	if target.UnitID == 0 {
 		if nearest > 0 {
-			return fmt.Errorf("Docks pickup found the nearest ground rune %s %.1f tiles away; interaction range is seven tiles", code, nearest)
+			return fmt.Errorf("Docks pickup found the nearest ground item %s %.1f tiles away; interaction range is seven tiles", code, nearest)
 		}
-		return fmt.Errorf("Docks pickup found no %s rune within seven tiles", code)
+		return fmt.Errorf("Docks pickup found no matching %s within seven tiles", code)
 	}
 	log.Info("Docks pickup preflight passed", "input", cast, "name", target.Name, "code", target.Code, "unit_id", target.UnitID, "position", target.Position)
 	if !cast {
@@ -171,6 +171,7 @@ func runKlaraLootPickup(parent context.Context, log *slog.Logger, proc *process.
 				}
 				if known && current.Location != world.ItemLocationGround && count > keysBefore {
 					log.Info("key pickup verified in inventory", "unit_id", runeItem.UnitID, "before", keysBefore, "after", count)
+					markKlaraProgress(parent)
 					if result := harvestResult(ctx); result != nil {
 						result.Keys += count - keysBefore
 					}
@@ -180,16 +181,27 @@ func runKlaraLootPickup(parent context.Context, log *slog.Logger, proc *process.
 			}
 			// A disappeared ground unit is insufficient evidence of pickup.
 			if current.Location == world.ItemLocationInventory && current.PlayerOwned {
+				if allowed, ok := ctx.Value(klaraLootCellsKey{}).(klaraLootCells); ok {
+					if cells := klaraItemCells(current); cells == 0 || cells&^allowed.loot != 0 {
+						return fmt.Errorf("pickup landed outside the allowed inventory cells")
+					}
+				}
 				if picked != nil {
 					*picked = append(*picked, current)
 				}
 				message := "rune pickup verified in inventory"
-				if klaraRareRing(current) {
-					message = "rare ring pickup verified in inventory"
+				if klaraPersonalLoot(current) {
+					message = "Personal stash item pickup verified in inventory"
+					if result := harvestResult(ctx); result != nil && current.Code == "rin" && result.Rings != nil {
+						*result.Rings++
+					} else if result != nil && current.Code == "amu" && result.Amulets != nil {
+						*result.Amulets++
+					}
 				} else if result := harvestResult(ctx); result != nil {
 					result.Runes = append(result.Runes, current.Name)
 				}
 				log.Info(message, "code", runeItem.Code, "unit_id", runeItem.UnitID, "position", current.Position)
+				markKlaraProgress(parent)
 				return nil
 			}
 			continue
@@ -223,6 +235,18 @@ func runKlaraLootPickup(parent context.Context, log *slog.Logger, proc *process.
 			return fmt.Errorf("rune pickup target moved outside interaction range")
 		}
 		if aimed && state.Hover.Matches(world.HoverUnitTypeItem, runeItem.UnitID) {
+			if allowed, ok := ctx.Value(klaraLootCellsKey{}).(klaraLootCells); ok {
+				if reason, blocked := klaraPickupBlock(state, allowed, keyPickup); reason != "" {
+					log.Info("pickup skipped to protect inventory cells", "code", current.Code,
+						"reason", reason, "blocking_cells", blocked.coordinates(),
+						"reserved_key_cells", (blocked & allowed.keys).coordinates())
+					return nil
+				}
+				if current.Code == "cm3" && !klaraLootFits(state, allowed.loot, current) {
+					log.Info("grand charm pickup skipped because three consecutive inventory cells are unavailable")
+					return nil
+				}
+			}
 			if err := ctrl.Click(input.MouseLeft); err != nil {
 				return fmt.Errorf("click verified rune label: %w", err)
 			}
@@ -293,8 +317,11 @@ func lootLabelPoints(frame *image.RGBA, origin image.Point, code string) []image
 			switch code {
 			case "key":
 				matches = neutral
-			case "rin":
+			case "rin", "amu":
 				matches = yellow
+			case "cm1", "cm3":
+				// Magic charms have blue labels, while unique charms have muted gold labels.
+				matches = (b >= 150 && b-r >= 45 && b-g >= 30) || (r >= 135 && r >= g && g-b >= 25 && r-g <= 65)
 			}
 			if !matches {
 				continue

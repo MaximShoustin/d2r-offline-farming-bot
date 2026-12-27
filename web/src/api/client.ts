@@ -4,13 +4,31 @@ import { controlHarvestJob, createHarvestJob, editHarvestJob } from "./generated
 
 let controlToken = "";
 
+export type HarvestRunePreference = import("./generated").HarvestRunePreferenceDTO;
+
+export async function getHarvestRunePreferences(signal: AbortSignal, category: "runes" | "loot" = "runes"): Promise<HarvestRunePreference[]> {
+  const response = await fetch(`/api/v1/jobs/${category}`, { signal });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+  return response.json();
+}
+
+export async function saveHarvestRunePreference(code: string, collect: boolean, category: "runes" | "loot" = "runes"): Promise<void> {
+  await ensureControlToken();
+  const response = await fetch(`/api/v1/jobs/${category}`, {
+    method: "POST",
+    headers: controlHeaders(),
+    body: JSON.stringify({ code, collect }),
+  });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+}
+
 export async function saveHarvestJob(title: string, attempts: number, id?: string) {
   const request = { route: "lower-kurast" as const, title, attempts };
   const token = await ensureControlToken();
   return id ? editHarvestJob(id, request, token) : createHarvestJob(request, token);
 }
 
-export async function changeHarvestJob(id: string, action: "start" | "stop") {
+export async function changeHarvestJob(id: string, action: "start" | "stop" | "delete") {
   return controlHarvestJob(id, action, await ensureControlToken());
 }
 

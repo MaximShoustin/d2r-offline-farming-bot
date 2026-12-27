@@ -6,9 +6,15 @@ In Dashboard, select **Add job**, enter the number of Lower Kurast attempts, and
 
 The Dashboard shows processed attempts and provides Edit for ready jobs, Cancel during the countdown, and Stop during the job. Edit updates the saved title and attempt count. An unready game returns the job to Ready. History shows saved job results, including attempts that recovered or stopped. A safely recovered run failure counts toward the requested attempts. The job cannot share game input with the legacy queue.
 
-Use **Run** on any idle job to start a fresh batch or **Edit** to update the saved settings. Each execution retains its original title, attempt count, and results in History.
+Use **Run** on any idle job to start a fresh batch. Open the three-dot menu to **Edit** its saved settings or **Delete** it from the Dashboard. Deletion is available when no job is active. Each execution retains its original title, attempt count, and results in History.
 
-History shows cropped rune icons with pickup and deposit quantities. Hover or focus an icon to see its name. The Dashboard shows the last verified Runes stash counts with a timestamp after the operator opens the Runes tab. [Diablo Wiki rune sheet](https://static.wikia.nocookie.net/diablo/images/d/db/Runes.jpg/revision/latest?cb=20150228111213)
+During the town walk and chest route, the job attempts a verified restart after 15 seconds without reaching a route point, confirming a Teleport landing, opening a chest, or picking up loot. Shorter action timeouts and the life guard still apply. Recovery polls incomplete game reads for up to 15 seconds and requires a living Klara on the expected Hell map before sending input.
+
+Use the checkbox beside each rune in **Runes stash** to choose which runes Lower Kurast jobs collect. All runes are enabled by default. Choices are saved in `harvest-runes.json` under the desktop data root and apply to jobs started afterward, even when the stash counts are unavailable.
+
+Use **Loot collection** to enable or disable rare rings, rare amulets, small charms, and grand charms for new jobs. All four are enabled by default. Both charm options include magic and unique items. Grand charms require three consecutive free cells in one column of the loot area and go to the Personal stash tab. History counts new charms observed near opened chests, including drops skipped during pickup.
+
+Expand a job in History to see its start and finish times, completed and failed attempt totals, total attempt time, and counts for chests, keys, rare rings, and rare amulets. Runes collected are grouped by type for the whole job. The Dashboard shows the last verified Runes stash counts with a timestamp after the operator opens the Runes tab. Hover or focus a rune icon to see its name. [Diablo Wiki rune sheet](https://static.wikia.nocookie.net/diablo/images/d/db/Runes.jpg/revision/latest?cb=20150228111213)
 
 The desktop data root holds the local route binding at `configs/harvest/klara/` with `lower-kurast.yaml`, `spawn-waypoint.yaml`, and `chests.json`. Job definitions and results are stored in `harvest-jobs.json`. Both the route binding and results are local files.
 
@@ -20,7 +26,13 @@ Use `-harvest-capture <draft-json>` with `-harvest-once` and the matching review
 
 ## Isolated Klara movement cycle
 
-Rare ring pickup is paused. The harvest collects runes and replenishes regular keys.
+The harvest collects runes, replenishes regular keys, and picks up newly dropped rare rings, rare amulets, and magic or unique small charms within seven tiles. It confirms the item under the cursor before clicking and verifies the transfer to the Personal stash tab after the run. Job history tracks verified ring and amulet pickups separately.
+
+Desktop jobs can reserve loot cells using the local `configs/harvest/klara/loot-cells.json` file. The `mask` is the empty-cell mask reported by the read-only stash probe, and `key_mask` identifies additional cells available only for key pickup. Bit zero is the top-left cell, and bits advance left to right across each row. With a mask configured, the job skips pickups whenever the game could place loot in a protected empty cell or merge keys into a protected stack. An empty key cell blocks ordinary pickup until it is occupied again. Stash transfers use only verified loot cells.
+
+Dashboard jobs refill keys from chest drops before collecting other loot. If a key stack lands in a loot cell while a reserved key cell is empty, the job uses the Inventory hotkey (`I`) to open the panel, moves the stack into the reserved cell under the route's life guard, and verifies that Inventory is closed before resuming.
+
+Use `d2r-teleport-trial -route configs/harvest/klara/lower-kurast.yaml -key-move -offline` with Klara's inventory open in Kurast Docks to preview one misplaced key-stack move. Add `-cast` to execute it. The trial verifies the key stack on the cursor before clicking the empty reserved cell, then checks its location and quantity.
 
 Use `d2r-teleport-trial -route <lower-kurast-yaml> -town-walk <docks-yaml> -movement-cycle` to check the saved routes and the active Kurast Docks spawn. Add `-cast -offline` to execute one cycle on D2R 3.4.95032 with a 1920×1080 client. Start with Klara in offline Hell at the recorded Kurast Docks spawn and Teleport selected.
 
@@ -54,7 +66,7 @@ When Klara is below full life, the harvest town walk stops for one hover-confirm
 
 Harvest verifies each Teleport landing within 1.25 seconds. A failed Teleport ends the attempt immediately. If Klara is still alive in the verified session, the trial saves and exits, re-enters Hell once, and stops at the verified town spawn. Other failed actions save and exit to the character screen. Death or an unverifiable session ends the trial without recovery input.
 
-Lower Kurast movement and interaction checks monitor life while waiting for landings, chest confirmation, and rune pickup. Life below 70% or an unreadable maximum ends the attempt and triggers Save and Exit when Klara is still alive in the verified session.
+Lower Kurast movement and interaction checks monitor life while waiting for landings, chest confirmation, and rune pickup. Life below 80% or an unreadable maximum ends the attempt and triggers Save and Exit when Klara is still alive in the verified session.
 
 In batch mode, a stuck town walk, failed chest or pickup interaction, or interrupted stash handoff triggers a guarded restart when Klara's current session can be verified. The next attempt starts from the verified Kurast Docks spawn on Hell. The batch stops if Klara dies or recovery cannot verify the game state.
 

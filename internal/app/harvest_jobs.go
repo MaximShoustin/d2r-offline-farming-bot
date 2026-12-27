@@ -31,14 +31,18 @@ type HarvestJob struct {
 
 // HarvestAttempt records the observed outcome of one Lower Kurast attempt.
 type HarvestAttempt struct {
-	Number    int      `json:"number"`
-	Seconds   float64  `json:"seconds"`
-	Chests    int      `json:"chests"`
-	Keys      int      `json:"keys"`
-	Runes     []string `json:"runes"`
-	Deposits  []string `json:"deposits"`
-	Reason    string   `json:"reason,omitempty"`
-	Recovered bool     `json:"recovered"`
+	Number           int      `json:"number"`
+	Seconds          float64  `json:"seconds"`
+	Chests           int      `json:"chests"`
+	Keys             int      `json:"keys"`
+	Rings            *int     `json:"rings,omitempty"`
+	Amulets          *int     `json:"amulets,omitempty"`
+	SmallCharmsFound *int     `json:"small_charms_found,omitempty"`
+	GrandCharmsFound *int     `json:"grand_charms_found,omitempty"`
+	Runes            []string `json:"runes"`
+	Deposits         []string `json:"deposits"`
+	Reason           string   `json:"reason,omitempty"`
+	Recovered        bool     `json:"recovered"`
 }
 
 // HarvestJobRunner validates and leases the input workflow, then runs one attempt at a time.
@@ -124,6 +128,14 @@ func (s *HarvestJobs) List() []HarvestJob {
 		}
 		job.Results = slices.Clone(job.Results)
 		for k := range job.Results {
+			if job.Results[k].Rings != nil {
+				count := *job.Results[k].Rings
+				job.Results[k].Rings = &count
+			}
+			if job.Results[k].Amulets != nil {
+				count := *job.Results[k].Amulets
+				job.Results[k].Amulets = &count
+			}
 			job.Results[k].Runes = slices.Clone(job.Results[k].Runes)
 			job.Results[k].Deposits = slices.Clone(job.Results[k].Deposits)
 		}
@@ -189,6 +201,32 @@ func (s *HarvestJobs) Edit(id, route, title string, attempts int) (HarvestJob, e
 	return s.jobs[index], nil
 }
 
+// Delete removes an idle job from the Dashboard and preserves any execution in History.
+func (s *HarvestJobs) Delete(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The running batch uses a slice index that deletion could shift.
+	if s.closed || s.active != "" {
+		return errors.New("Wait for the active job to stop before deleting a job.")
+	}
+	index := s.editableJobIndex(id)
+	if index < 0 {
+		return errors.New("This job is unavailable.")
+	}
+	previous := slices.Clone(s.jobs)
+	job := &s.jobs[index]
+	if job.FinishedAt != nil || len(job.Results) != 0 {
+		job.Archived = true
+	} else {
+		s.jobs = slices.Delete(s.jobs, index, index+1)
+	}
+	if err := s.save(); err != nil {
+		s.jobs = previous
+		return err
+	}
+	return nil
+}
+
 func (s *HarvestJobs) editableJobIndex(id string) int {
 	return slices.IndexFunc(s.jobs, func(job HarvestJob) bool {
 		return job.ID == id && !job.Archived && job.State != "countdown" && job.State != "running"
@@ -221,7 +259,12 @@ func (s *HarvestJobs) Start(id string) error {
 	if index < 0 {
 		return errors.New("This job is unavailable.")
 	}
-	ctx, cancel := context.WithCancel(context.Background())
+	excluded, err := s.excludedRunes()
+	if err != nil {
+		return err
+	}
+	// Keep pickup choices fixed for the lifetime of this batch.
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), harvestExcludedRunesKey{}, excluded))
 	release, err := s.runner.Acquire(ctx)
 	if err != nil {
 		cancel()

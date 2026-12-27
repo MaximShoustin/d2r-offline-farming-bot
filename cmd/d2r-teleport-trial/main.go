@@ -21,8 +21,9 @@ func main() {
 	chest := flag.Bool("first-chest", false, "walk from town, open the first chest once, and observe nearby rune drops")
 	remaining := flag.Bool("remaining-chests", false, "resume at open chest one and observe the next five")
 	pickup := flag.Bool("amn-pickup", false, "pick up the observed Amn Rune beside chest six")
-	docksRune := flag.String("docks-rune", "", "pick up one nearby ground rune of this code in Kurast Docks")
+	docksRune := flag.String("docks-rune", "", "test one nearby rune by code or a rare ring (rin) in Kurast Docks")
 	stash := flag.Bool("stash-read", false, "inspect Klara's stash and Amn inventory without input")
+	keyMove := flag.Bool("key-move", false, "test moving one key stack into an empty reserved inventory cell")
 	deposit := flag.Bool("amn-deposit", false, "return one Amn Rune to the active Runes tab")
 	harvest := flag.Bool("harvest-once", false, "open all six chests, pick up observed runes, and restart once")
 	harvestCapture := flag.String("harvest-capture", "", "use the marked chests from this manual capture with -harvest-once")
@@ -53,6 +54,25 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
+	if *keyMove {
+		valid := true
+		flag.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "key-move", "route", "cast", "offline":
+			default:
+				valid = false
+			}
+		})
+		if !valid {
+			fmt.Fprintln(os.Stderr, "-key-move accepts only -route, -cast, and -offline")
+			os.Exit(2)
+		}
+		if err := app.RunKlaraKeyMoveTrial(ctx, slog.Default(), *route, *cast); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := app.RunKlaraTeleportTrial(ctx, slog.Default(), *route, *townWalk, *stashRune, *docksRune, *harvestCapture, *players, *cast, *walkthrough, *restart, *cycle, *chest, *remaining, *pickup, *stash, *deposit, *harvest, *stashWalk, *selectRunes, *healOnly, *simulateMiss, *nextSpawn); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

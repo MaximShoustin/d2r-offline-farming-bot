@@ -57,9 +57,17 @@ func TestHarvestJobAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := "/api/v1/jobs/" + job.ID
+	post(path+"/delete", "{}", http.StatusNoContent)
+	post(path+"/delete", "{}", http.StatusConflict)
+	res = post("/api/v1/jobs", `{"route":"lower-kurast","title":"Klara 100","attempts":100}`, http.StatusCreated)
+	if err := json.NewDecoder(res.Body).Decode(&job); err != nil {
+		t.Fatal(err)
+	}
+	path = "/api/v1/jobs/" + job.ID
 	editBody := `{"route":"lower-kurast","title":"Klara 10","attempts":10}`
 	post(path+"/edit", editBody, http.StatusOK)
 	post(path+"/start", "{}", http.StatusNoContent)
+	post(path+"/delete", "{}", http.StatusConflict)
 	post(path+"/edit", editBody, http.StatusConflict)
 	post(path+"/start", "{}", http.StatusConflict)
 	post("/api/v1/session/start", "{}", http.StatusConflict)

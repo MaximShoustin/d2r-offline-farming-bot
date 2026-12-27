@@ -79,6 +79,46 @@ func (s *Server) handleHarvestJobs(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusCreated, job)
 }
 
+func (s *Server) handleHarvestRunePreferences(w http.ResponseWriter, r *http.Request) {
+	if s.harvestJobs == nil {
+		s.writeError(w, http.StatusServiceUnavailable, "harvest_jobs_unavailable", requestIDFrom(r), nil)
+		return
+	}
+	list, save := s.harvestJobs.RunePreferences, s.harvestJobs.SetRunePreference
+	if r.URL.Path == "/api/v1/jobs/loot" {
+		list, save = s.harvestJobs.LootPreferences, s.harvestJobs.SetLootPreference
+	}
+	if r.Method == http.MethodGet {
+		preferences, err := list()
+		if err != nil {
+			s.logger.Error("Read harvest rune choices", "error", err)
+			s.writeError(w, http.StatusInternalServerError, "harvest_rune_choices_unavailable", requestIDFrom(r), nil)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, preferences)
+		return
+	}
+	if !requireJSONPost(w, r, s, true) {
+		return
+	}
+	var body struct {
+		Code    string `json:"code"`
+		Collect *bool  `json:"collect"`
+	}
+	if !s.decodeBody(w, r, &body) {
+		return
+	}
+	if body.Collect == nil {
+		s.writeError(w, http.StatusBadRequest, "request_invalid", requestIDFrom(r), nil)
+		return
+	}
+	if err := save(body.Code, *body.Collect); err != nil {
+		s.writeError(w, http.StatusBadRequest, "harvest_rune_choice_failed", requestIDFrom(r), map[string]any{"reason": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) handleHarvestJobAction(w http.ResponseWriter, r *http.Request) {
 	if !requireJSONPost(w, r, s, true) {
 		return
@@ -88,6 +128,11 @@ func (s *Server) handleHarvestJobAction(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	switch r.PathValue("action") {
+	case "delete":
+		if err := s.harvestJobs.Delete(r.PathValue("jobID")); err != nil {
+			s.writeError(w, http.StatusConflict, "harvest_job_delete_failed", requestIDFrom(r), map[string]any{"reason": err.Error()})
+			return
+		}
 	case "edit":
 		var body struct {
 			Route    string `json:"route"`

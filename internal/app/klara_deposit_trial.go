@@ -53,6 +53,27 @@ func klaraDepositReader(proc *process.Service, probe *memory.ProbeReader, ctrl *
 func runKlaraOpenStashRuneTrial(ctx context.Context, log *slog.Logger, proc *process.Service, probe *memory.ProbeReader,
 	ctrl *input.Controller, ticks <-chan time.Time, cast bool, code string,
 ) error {
+	if code == "rin" || code == "amu" || code == "cm1" {
+		state := world.FromSnapshot(probe.Snapshot())
+		var target world.Item
+		for _, item := range state.InventoryItems() {
+			if !klaraPersonalLoot(item) || item.Code != code || item.GridX != 3 || item.GridY != 3 {
+				continue
+			}
+			if target.UnitID != 0 {
+				return fmt.Errorf("Personal stash item trial found multiple items in the pickup cell")
+			}
+			target = item
+		}
+		if target.UnitID == 0 || !state.UI.StashOpen {
+			return fmt.Errorf("Personal stash item trial requires an open stash and the item in pickup cell (3, 3)")
+		}
+		if !cast {
+			log.Info("Personal stash item deposit preflight passed", "unit_id", target.UnitID)
+			return nil
+		}
+		return depositKlaraPersonalLoot(ctx, log, proc, probe, ctrl, ticks, []world.Item{target})
+	}
 	read := klaraDepositReader(proc, probe, ctrl, cast, code)
 	state, count, err := read()
 	if err != nil {
@@ -212,23 +233,25 @@ func klaraRuneInCell(state world.State, target world.Item) bool {
 	return false
 }
 
-func klaraRareRing(item world.Item) bool {
-	// The Ring row in the local CASC misc.txt uses code `rin`.
-	return item.Code == "rin" && item.Quality == world.ItemQualityRare
+func klaraPersonalLoot(item world.Item) bool {
+	// Ring and Amulet are the `rin` and `amu` rows in the local CASC misc.txt.
+	// Small Charm and Grand Charm are the `cm1` and `cm3` rows in the same catalog.
+	return ((item.Code == "rin" || item.Code == "amu") && item.Quality == world.ItemQualityRare) ||
+		((item.Code == "cm1" || item.Code == "cm3") && (item.Quality == world.ItemQualityMagic || item.Quality == world.ItemQualityUnique))
 }
 
-func depositKlaraRings(ctx context.Context, log *slog.Logger, proc *process.Service, probe *memory.ProbeReader,
-	ctrl *input.Controller, ticks <-chan time.Time, rings []world.Item,
+func depositKlaraPersonalLoot(ctx context.Context, log *slog.Logger, proc *process.Service, probe *memory.ProbeReader,
+	ctrl *input.Controller, ticks <-chan time.Time, items []world.Item,
 ) error {
 	read := func() (world.State, string, error) {
 		if !ctrl.Foreground() || proc.Poll().State != process.StateAttached {
-			return world.State{}, "", fmt.Errorf("ring deposit lost Diablo focus or process")
+			return world.State{}, "", fmt.Errorf("Personal stash deposit lost Diablo focus or process")
 		}
 		raw := probe.Snapshot()
 		state := world.FromSnapshot(raw)
 		if !state.UI.StashOpen || !state.UI.InventoryOpen || state.UI.WaypointOpen ||
 			len(state.ItemsByLocation(world.ItemLocationCursor)) != 0 {
-			return world.State{}, "", fmt.Errorf("ring deposit requires the open stash and an empty cursor")
+			return world.State{}, "", fmt.Errorf("Personal stash deposit requires the open stash and an empty cursor")
 		}
 		identityState := state
 		identityState.UI.StashOpen = false
@@ -254,27 +277,26 @@ func depositKlaraRings(ctx context.Context, log *slog.Logger, proc *process.Serv
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
-	for _, ring := range rings {
+	for _, itemAtPickup := range items {
 		state, tab, err := read()
 		if err != nil || tab != "personal" {
-			return fmt.Errorf("ring deposit could not verify the Personal tab")
+			return fmt.Errorf("Personal stash deposit could not verify the Personal tab")
 		}
 		var target world.Item
 		for _, item := range state.InventoryItems() {
 			// The session restart may reassign unit IDs. Rebind at the pickup cell.
-			if klaraRareRing(item) && item.GridX == ring.GridX && item.GridY == ring.GridY {
+			if klaraPersonalLoot(item) && item.Code == itemAtPickup.Code && item.Quality == itemAtPickup.Quality && item.GridX == itemAtPickup.GridX && item.GridY == itemAtPickup.GridY {
 				if target.UnitID != 0 {
-					return fmt.Errorf("multiple rare rings reported in one inventory cell")
+					return fmt.Errorf("multiple matching items reported in one inventory cell")
 				}
 				target = item
 			}
 		}
-		if target.UnitID == 0 || target.Width != 1 || target.Height != 1 ||
-			target.GridX < 0 || target.GridX >= 10 || target.GridY < 0 || target.GridY >= 4 {
-			return fmt.Errorf("rare ring missing from verified inventory cell (%d, %d)", ring.GridX, ring.GridY)
+		if target.UnitID == 0 || target.Width != itemAtPickup.Width || target.Height != itemAtPickup.Height || klaraItemCells(target) == 0 {
+			return fmt.Errorf("Personal stash item missing from verified inventory cell (%d, %d)", itemAtPickup.GridX, itemAtPickup.GridY)
 		}
 		if err := ctrl.MoveTo(1293+49*target.GridX, 578+49*target.GridY); err != nil {
-			return fmt.Errorf("aim at inventory ring: %w", err)
+			return fmt.Errorf("aim at inventory item: %w", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -283,13 +305,13 @@ func depositKlaraRings(ctx context.Context, log *slog.Logger, proc *process.Serv
 		}
 		ready, tab, err := read()
 		if err != nil || tab != "personal" || !klaraRuneInCell(ready, target) {
-			return fmt.Errorf("ring or Personal tab changed before deposit")
+			return fmt.Errorf("item or Personal tab changed before deposit")
 		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if err := ctrl.ClickWithModifier("ctrl", input.MouseLeft); err != nil {
-			return fmt.Errorf("deposit rare ring: %w", err)
+			return fmt.Errorf("deposit Personal stash item: %w", err)
 		}
 		deadline := time.Now().Add(2 * time.Second)
 		for {
@@ -300,12 +322,12 @@ func depositKlaraRings(ctx context.Context, log *slog.Logger, proc *process.Serv
 			}
 			after, tab, err := read()
 			if err != nil || tab != "personal" {
-				return fmt.Errorf("lost Personal tab verification after ring deposit")
+				return fmt.Errorf("lost Personal tab verification after Personal stash deposit")
 			}
 			deposited := false
 			for _, item := range after.ItemsByLocation(world.ItemLocationStash) {
-				if item.UnitID == target.UnitID && item.PlayerOwned && klaraRareRing(item) {
-					log.Info("rare ring deposit verified in Personal", "unit_id", item.UnitID, "x", item.GridX, "y", item.GridY)
+				if item.UnitID == target.UnitID && item.PlayerOwned && item.Code == target.Code && item.Quality == target.Quality && klaraPersonalLoot(item) {
+					log.Info("item deposit verified in Personal", "code", item.Code, "unit_id", item.UnitID, "x", item.GridX, "y", item.GridY)
 					deposited = true
 					break
 				}
@@ -314,7 +336,7 @@ func depositKlaraRings(ctx context.Context, log *slog.Logger, proc *process.Serv
 				break
 			}
 			if !time.Now().Before(deadline) {
-				return fmt.Errorf("rare ring transfer to Personal unconfirmed; the tab may be full")
+				return fmt.Errorf("Personal stash item transfer to Personal unconfirmed; the tab may be full")
 			}
 		}
 	}

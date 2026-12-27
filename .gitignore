@@ -62,4 +62,5 @@ desktop.ini
 /configs/diagnostics
 /configs/harvest/klara/
 /harvest-jobs.json
+/harvest-runes.json
 /output.af-tech-quiz/

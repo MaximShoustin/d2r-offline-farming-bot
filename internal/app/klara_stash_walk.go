@@ -21,10 +21,15 @@ func runKlaraStashHandoff(ctx context.Context, log *slog.Logger, route town.Syst
 	if err := runKlaraStashWalk(ctx, log, route, proc, probe, ctrl, ticks, start, cast); err != nil || !cast {
 		return err
 	}
-	var runes, rings []world.Item
+	var runes, personal []world.Item
 	for _, item := range collected {
-		if klaraRareRing(item) {
-			rings = append(rings, item)
+		if allowed, ok := ctx.Value(klaraLootCellsKey{}).(klaraLootCells); ok {
+			if cells := klaraItemCells(item); cells == 0 || cells&^allowed.loot != 0 {
+				return fmt.Errorf("stash transfer refused outside the allowed inventory cells")
+			}
+		}
+		if klaraPersonalLoot(item) {
+			personal = append(personal, item)
 		} else {
 			runes = append(runes, item)
 		}
@@ -37,10 +42,10 @@ func runKlaraStashHandoff(ctx context.Context, log *slog.Logger, route town.Syst
 			return err
 		}
 	}
-	if len(rings) == 0 {
+	if len(personal) == 0 {
 		return nil
 	}
-	return depositKlaraRings(ctx, log, proc, probe, ctrl, ticks, rings)
+	return depositKlaraPersonalLoot(ctx, log, proc, probe, ctrl, ticks, personal)
 }
 
 func runKlaraStashWalk(parent context.Context, log *slog.Logger, route town.SystemEgressRoute,

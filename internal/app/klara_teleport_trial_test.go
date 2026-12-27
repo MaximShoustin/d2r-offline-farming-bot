@@ -48,16 +48,16 @@ func TestKlaraTeleportTrialRejectsUnverifiedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	atThreshold := valid
-	atThreshold.Player.HP = 574
+	atThreshold.Player.HP = 656
 	if err := verifyKlaraTeleportTrialState(atThreshold); err != nil {
-		t.Fatalf("70%% life should pass: %v", err)
+		t.Fatalf("80%% life should pass: %v", err)
 	}
 	for name, edit := range map[string]func(*world.State){
 		"unknown difficulty": func(s *world.State) { s.Identity.DifficultyKnown = false },
 		"wrong character":    func(s *world.State) { s.Identity.CharacterName = "KlaraTwo" },
 		"wrong seed":         func(s *world.State) { s.Identity.MapSeed++ },
 		"wrong skill":        func(s *world.State) { s.Player.RightSkillID = 0 },
-		"low life":           func(s *world.State) { s.Player.HP = 573 },
+		"low life":           func(s *world.State) { s.Player.HP = 655 },
 		"unknown life":       func(s *world.State) { s.Player.MaxHP = 0 },
 		"waypoint open":      func(s *world.State) { s.UI.WaypointOpen = true },
 		"waypoint unknown":   func(s *world.State) { s.UI.WaypointOpenKnown = false },
@@ -94,7 +94,7 @@ func TestKlaraHarvestFailureRecovery(t *testing.T) {
 		wantReentry bool
 	}{
 		{"failed Teleport", 820, errors.Join(errKlaraHarvestTeleport, context.DeadlineExceeded), 1, true},
-		{"life guard during Teleport", 573, errors.Join(errKlaraHarvestTeleport, errKlaraLifeGuard), 1, false},
+		{"life guard during Teleport", 655, errors.Join(errKlaraHarvestTeleport, errKlaraLifeGuard), 1, false},
 		{"death", 0, errKlaraHarvestTeleport, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

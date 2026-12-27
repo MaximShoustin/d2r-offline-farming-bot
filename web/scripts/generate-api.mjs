@@ -76,7 +76,7 @@ export function createHarvestJob(request: HarvestJobCreateRequest, token: string
   return sendJSON<HarvestJobDTO>("/api/v1/jobs", "POST", request, token);
 }
 
-export function controlHarvestJob(id: string, action: "start" | "stop", token: string): Promise<void> {
+export function controlHarvestJob(id: string, action: "start" | "stop" | "delete", token: string): Promise<void> {
   return sendJSON<void>("/api/v1/jobs/" + encodeURIComponent(id) + "/" + action, "POST", {}, token);
 }
 

@@ -108,6 +108,7 @@ describe("App", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(screen.getByRole("heading", { level: 1, name: "Historie" })).toBeInTheDocument();
+    expect(screen.queryByText(/Historien-Kontext/)).not.toBeInTheDocument();
   });
 
   it("rendert nach Emergency-Stop mit null Queue-Entries ohne Absturz", async () => {
@@ -258,6 +259,19 @@ describe("App", () => {
     expect(await screen.findByText("Live difficulty: Hell")).toBeInTheDocument();
     await act(async () => onConnection("disconnected"));
     expect(screen.getByText("Live difficulty unverified")).toBeInTheDocument();
+  });
+
+  it("keeps the dashboard focused on jobs when D2R is closed", async () => {
+    await changeAppLanguage("en");
+    mocks.getStatus.mockReset().mockResolvedValue({
+      ...detached,
+      compatibility: { ...compatible, state: "not_detected", actual_version: "", game_state_mode: "unavailable" },
+    });
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Add job" })).toBeInTheDocument();
+    expect(screen.queryByText("Selected character")).not.toBeInTheDocument();
+    expect(screen.queryByText("D2R is not ready")).not.toBeInTheDocument();
+    expect(screen.queryByText("Performance")).not.toBeInTheDocument();
   });
 
   it("zeigt gesperrte Charaktere und sendet nur eine freigegebene Auswahl", async () => {

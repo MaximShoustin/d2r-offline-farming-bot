@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { changeHarvestJob, saveHarvestJob } from "../../api/client";
 import { ApiError, getHarvestJobs, type HarvestJobDTO } from "../../api/generated";
+import { RuneIcons } from "./RuneIcons";
 import "./harvest-jobs.css";
-import { RuneLoot } from "./RuneIcons";
 
 function jobError(error: unknown): string {
   if (error instanceof ApiError && typeof error.params.reason === "string") return error.params.reason;
@@ -52,8 +52,10 @@ export function HarvestJobsPanel() {
   const [formError, setFormError] = useState("");
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState<HarvestJobDTO>();
+  const [openActions, setOpenActions] = useState<string>();
   if (!jobs && !error) return null;
   const active = jobs?.some(isActive);
+  const visibleJobs = jobs?.filter(job => !job.archived);
 
   function openJob(job?: HarvestJobDTO) {
     setEditing(job);
@@ -81,7 +83,7 @@ export function HarvestJobsPanel() {
     }
   }
 
-  async function control(id: string, action: "start" | "stop") {
+  async function control(id: string, action: "start" | "stop" | "delete") {
     setPending(true);
     setNotice("");
     try {
@@ -100,8 +102,8 @@ export function HarvestJobsPanel() {
       {jobs && <button className="button" type="button" onClick={() => openJob()}>Add job</button>}
     </div>
     {(error || notice) && <p role="alert">{error || notice}</p>}
-    {jobs?.length === 0 && <p>No jobs yet.</p>}
-    {jobs && jobs.length > 0 && <ul className="harvest-job-list">{jobs.filter(job => !job.archived).map(job => {
+    {visibleJobs?.length === 0 && <p>No jobs yet.</p>}
+    {!!visibleJobs?.length && <ul className="harvest-job-list">{visibleJobs.map(job => {
       const completed = job.results.filter(attempt => !attempt.reason).length;
       const seconds = job.countdown_deadline ? Math.max(0, Math.ceil((Date.parse(job.countdown_deadline) - Date.now()) / 1000)) : 0;
       return <li key={job.id}>
@@ -109,14 +111,40 @@ export function HarvestJobsPanel() {
           <strong>{job.title}</strong>
           <small>Lower Kurast · {job.attempts} {job.attempts === 1 ? "attempt" : "attempts"}</small>
           {job.state === "countdown" && <p role="status">Focus D2R · starting in {seconds}s</p>}
-          {job.state === "running" && <p>{job.results.length}/{job.attempts} attempts · {completed} completed · {job.results.length - completed} failed</p>}
+          {job.state === "running" && <p>{job.results.length}/{job.attempts} attempts · {completed} completed · {job.results.length - completed} failed · {job.results.reduce((total, attempt) => total + (attempt.rings ?? 0), 0)} rare rings picked up · {job.results.reduce((total, attempt) => total + (attempt.amulets ?? 0), 0)} rare amulets picked up</p>}
           {job.state === "ready" && job.reason && <p role="status">{job.reason}</p>}
         </div>
-        {!isActive(job) && <div className="harvest-job-actions">
-          <button className="button" type="button" disabled={pending} onClick={() => openJob(job)}>Edit</button>
-          <button className="button" type="button" disabled={active || pending} onClick={() => void control(job.id, "start")}>Run</button>
-        </div>}
-        {isActive(job) && <button className="button" type="button" disabled={pending} onClick={() => void control(job.id, "stop")}>{job.state === "countdown" ? "Cancel" : "Stop"}</button>}
+        <div className="harvest-job-actions">
+          {isActive(job)
+            ? <button className="button" type="button" disabled={pending} onClick={() => void control(job.id, "stop")}>{job.state === "countdown" ? "Cancel" : "Stop"}</button>
+            : <button className="button" type="button" disabled={active || pending} onClick={() => void control(job.id, "start")}>Run</button>}
+          <div className="harvest-job-menu"
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setOpenActions(undefined);
+            }}
+            onKeyDown={event => {
+              if (event.key === "Escape" && openActions === job.id) {
+                event.currentTarget.querySelector("button")?.focus();
+                setOpenActions(undefined);
+              }
+            }}>
+            <button type="button" aria-label={`Actions for ${job.title}`}
+              aria-expanded={openActions === job.id}
+              onClick={() => setOpenActions(openActions === job.id ? undefined : job.id)}>⋮</button>
+            {openActions === job.id && <div className="harvest-job-menu-items">
+              <button className="secondary" type="button" disabled={pending || isActive(job)} onClick={() => {
+                setOpenActions(undefined);
+                openJob(job);
+              }}>Edit</button>
+              <button className="secondary" type="button" disabled={pending || active} onClick={() => {
+                if (window.confirm(`Delete “${job.title}”? Past runs will stay in History.`)) {
+                  setOpenActions(undefined);
+                  void control(job.id, "delete");
+                }
+              }}>Delete</button>
+            </div>}
+          </div>
+        </div>
       </li>;
     })}</ul>}
     <dialog ref={dialog} className="harvest-job-dialog" aria-labelledby="add-harvest-job">
@@ -145,7 +173,20 @@ export function HarvestJobHistory() {
     {error && <p role="alert">{error}</p>}
     {history?.sort((a, b) => (b.finished_at ?? b.started_at ?? "").localeCompare(a.finished_at ?? a.started_at ?? "")).map(job => {
       const results = job.results;
+      const charmsRecorded = results.length > 0 && results.every(attempt => attempt.small_charms_found !== undefined && attempt.grand_charms_found !== undefined);
+      const smallCharms = results.reduce((total, attempt) => total + (attempt.small_charms_found ?? 0), 0);
+      const grandCharms = results.reduce((total, attempt) => total + (attempt.grand_charms_found ?? 0), 0);
+      const runeCounts = new Map<string, number>();
+      for (const attempt of results) {
+        for (const name of attempt.runes ?? []) {
+          runeCounts.set(name, (runeCounts.get(name) ?? 0) + 1);
+        }
+      }
+      const runes = Array.from(runeCounts, ([name, count]) => ({ name, count }));
       const completed = results.filter(attempt => !attempt.reason).length;
+      const rings = results.every(attempt => attempt.rings !== undefined)
+        ? results.reduce((total, attempt) => total + (attempt.rings ?? 0), 0)
+        : undefined;
       const started = job.started_at ? new Date(job.started_at) : undefined;
       const elapsed = started && job.finished_at
         ? Math.max(0, Math.floor((Date.parse(job.finished_at) - started.getTime()) / 1000))
@@ -155,15 +196,16 @@ export function HarvestJobHistory() {
         elapsed >= 60 ? `${Math.floor(elapsed / 60) % 60}m` : "",
         `${elapsed % 60}s`,
       ].filter(Boolean).join(" ");
+      const amulets = results.every(attempt => attempt.amulets !== undefined)
+        ? results.reduce((total, attempt) => total + (attempt.amulets ?? 0), 0)
+        : undefined;
       return <details key={job.id}>
         <summary>{job.title} · {results.length}/{job.attempts} attempts · {job.state}{started && <> · <time dateTime={job.started_at}>{started.toLocaleString()}</time></>}{duration && ` · ${duration}`}</summary>
         {job.started_at && <p>Started {new Date(job.started_at).toLocaleString()}{job.finished_at && ` · Finished ${new Date(job.finished_at).toLocaleString()}`}</p>}
         <p>{completed} completed · {results.length - completed} failed · {Math.round(results.reduce((total, attempt) => total + attempt.seconds, 0))} seconds</p>
-        <p>{results.reduce((total, attempt) => total + attempt.chests, 0)} chests · {results.reduce((total, attempt) => total + attempt.keys, 0)} keys</p>
-        <p>Runes picked up: <RuneLoot names={results.flatMap(attempt => attempt.runes ?? [])} /></p>
-        <p>Verified deposits: <RuneLoot names={results.flatMap(attempt => attempt.deposits ?? [])} /></p>
-        {job.reason && <p>{job.reason}</p>}
-        <ol className="harvest-attempt-list">{results.map(attempt => <li key={attempt.number}><strong>#{attempt.number}</strong>{" "}{attempt.chests} chests · {attempt.keys} keys · {attempt.seconds.toFixed(1)}s · {attempt.reason || "Completed"}{attempt.recovered ? " · Recovered" : ""}{!!attempt.runes?.length && <> · Picked up <RuneLoot names={attempt.runes} /></>}{!!attempt.deposits?.length && <> · Deposited <RuneLoot names={attempt.deposits} /></>}</li>)}</ol>
+        <p>{results.reduce((total, attempt) => total + attempt.chests, 0)} chests · {results.reduce((total, attempt) => total + attempt.keys, 0)} keys{rings !== undefined && ` · ${rings} rare ${rings === 1 ? "ring" : "rings"} picked up`}{amulets !== undefined && ` · ${amulets} rare ${amulets === 1 ? "amulet" : "amulets"} picked up`}</p>
+        <p>Runes collected: <RuneIcons runes={runes} /></p>
+        {charmsRecorded && <p>{smallCharms} small {smallCharms === 1 ? "charm" : "charms"} found · {grandCharms} grand {grandCharms === 1 ? "charm" : "charms"} found</p>}
       </details>;
     })}
   </section>;

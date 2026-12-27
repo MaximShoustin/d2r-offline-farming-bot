@@ -181,6 +181,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/v1/status", s.handleStatus)
 	mux.HandleFunc("/api/v1/game-feed", s.handleGameFeed)
 	mux.HandleFunc("/api/v1/jobs", s.handleHarvestJobs)
+	mux.HandleFunc("/api/v1/jobs/runes", s.handleHarvestRunePreferences)
+	mux.HandleFunc("/api/v1/jobs/loot", s.handleHarvestRunePreferences)
 	mux.HandleFunc("/api/v1/jobs/{jobID}/{action}", s.handleHarvestJobAction)
 	mux.HandleFunc("/api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("/api/v1/runs", s.handleRunAvailabilities)

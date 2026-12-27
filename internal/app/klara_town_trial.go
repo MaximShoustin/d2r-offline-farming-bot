@@ -90,6 +90,7 @@ func runKlaraTownTrial(parent context.Context, log *slog.Logger, route town.Syst
 				return fmt.Errorf("town trial Lower Kurast arrival: %w", err)
 			}
 			log.Info("town trial Lower Kurast arrival confirmed", "position", state.Player.Position)
+			markKlaraProgress(parent)
 			return nil
 		}
 		check := state
@@ -129,7 +130,11 @@ func runKlaraTownTrial(parent context.Context, log *slog.Logger, route town.Syst
 					return fmt.Errorf("town trial layout mismatch: %w", err)
 				}
 			}
+			point := walker.CurrentRoutePointIndex()
 			result := walker.TickRoute(ctx, state)
+			if walker.CurrentRoutePointIndex() > point {
+				markKlaraProgress(parent)
+			}
 			if result.Done {
 				if result.Status != pathing.TownWalkArrived {
 					return fmt.Errorf("town trial walk stopped: %s (%s)", result.Status, result.Reason)

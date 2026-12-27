@@ -1,5 +1,5 @@
 .rune-icons { display: inline-flex; flex-wrap: wrap; gap: .4rem; vertical-align: middle; }
-.rune-stash-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(100%, 38rem); }
+.rune-stash-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(100%, 50rem); }
 .rune-stash-grid > :nth-child(30) { grid-column: 8; }
 .rune-stash-grid > :nth-child(32) { grid-column: 1; grid-row: 5; }
 .rune-stash-grid > :nth-child(33) { grid-column: 9; grid-row: 5; }
@@ -20,4 +20,5 @@
 .rune-symbol[data-row="2"] { --rune-y: -64px; }
 .rune-count { font-variant-numeric: tabular-nums; }
 .rune-icon-empty > span { opacity: .5; }
+.rune-collect { margin: 0; flex: none; accent-color: var(--gold); }
 .rune-icon:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; inset-block-end: calc(100% + .25rem); inset-inline-start: 0; z-index: 2; white-space: nowrap; background: #19151b; color: #fff; border: 1px solid var(--border); border-radius: .3rem; padding: .15rem .35rem; }

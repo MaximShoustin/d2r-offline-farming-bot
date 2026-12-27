@@ -15,6 +15,42 @@
     }
   ],
   "paths": {
+    "/api/v1/jobs/runes": {
+      "get": {
+        "summary": "List Lower Kurast rune pickup choices",
+        "responses": {
+          "200": {"description": "Rune choices", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/HarvestRunePreferenceDTO"}}}}}
+        }
+      },
+      "post": {
+        "summary": "Save the pickup choice for one rune",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["code", "collect"], "properties": {"code": {"type": "string"}, "collect": {"type": "boolean"}}}}}},
+        "responses": {"204": {"description": "Choice saved"}}
+      }
+    },
+    "/api/v1/jobs/loot": {
+      "get": {
+        "summary": "List non-rune pickup choices",
+        "responses": {"200": {"description": "Loot choices", "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/HarvestRunePreferenceDTO"}}}}}}
+      },
+      "post": {
+        "summary": "Save a non-rune pickup choice",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["code", "collect"], "properties": {"code": {"type": "string"}, "collect": {"type": "boolean"}}}}}},
+        "responses": {"204": {"description": "Choice saved"}}
+      }
+    },
+    "/api/v1/jobs/{jobID}/delete": {
+      "post": {
+        "summary": "Delete a saved harvest job and preserve its history",
+        "parameters": [
+          {"name": "jobID", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "204": {"description": "Job deleted"},
+          "409": {"description": "Job cannot be deleted"}
+        }
+      }
+    },
     "/api/v1/jobs/{jobID}/edit": {
       "post": {
         "summary": "Edit a ready harvest job",
@@ -1834,6 +1870,15 @@
       }
     },
     "schemas": {
+      "HarvestRunePreferenceDTO": {
+        "type": "object",
+        "required": ["code", "name", "collect"],
+        "properties": {
+          "code": {"type": "string"},
+          "name": {"type": "string"},
+          "collect": {"type": "boolean"}
+        }
+      },
       "HarvestAttemptDTO": {
         "type": "object",
         "required": [
@@ -1857,6 +1902,22 @@
           },
           "keys": {
             "type": "integer"
+          },
+          "rings": {
+            "type": "integer",
+            "description": "Verified rare-ring pickups. Absent for older attempts."
+          },
+          "amulets": {
+            "type": "integer",
+            "description": "Verified rare-amulet pickups. Absent for older attempts."
+          },
+          "small_charms_found": {
+            "type": "integer",
+            "description": "New magic or unique small charms observed near opened chests. Absent for older attempts."
+          },
+          "grand_charms_found": {
+            "type": "integer",
+            "description": "New magic or unique grand charms observed near opened chests. Absent for older attempts."
           },
           "runes": {
             "type": "array",
@@ -1974,6 +2035,10 @@
           },
           "app_version": {
             "type": "string"
+          },
+          "app_updated_at": {
+            "type": "string",
+            "format": "date-time"
           },
           "state": {
             "type": "string"

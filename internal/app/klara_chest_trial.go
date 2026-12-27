@@ -76,6 +76,7 @@ func runKlaraChestTrial(parent context.Context, log *slog.Logger, proc *process.
 		}
 		if observeUntil.IsZero() {
 			log.Info("chest opened", "unit_id", unitID, "position", position)
+			markKlaraProgress(parent)
 			if result := harvestResult(ctx); result != nil {
 				result.Chests++
 			}
@@ -88,9 +89,23 @@ func runKlaraChestTrial(parent context.Context, log *slog.Logger, proc *process.
 			if _, exists := seen[item.UnitID]; exists || world.Distance(item.Position, position) > dropRadius {
 				continue
 			}
-			if item.Code == "key" && drops != nil {
+			if item.Code == "key" || klaraPersonalLoot(item) {
 				seen[item.UnitID] = struct{}{}
-				*drops = append(*drops, item)
+				if item.Code == "cm1" || item.Code == "cm3" {
+					if result := harvestResult(ctx); result != nil {
+						count := result.SmallCharmsFound
+						if item.Code == "cm3" {
+							count = result.GrandCharmsFound
+						}
+						if count != nil {
+							*count++
+						}
+					}
+					log.Info("new nearby ground charm", "unit_id", item.UnitID, "code", item.Code, "position", item.Position)
+				}
+				if drops != nil && (item.Code == "key" || collectHarvestItem(ctx, item.Code)) {
+					*drops = append(*drops, item)
+				}
 				continue
 			}
 			if item.Type != "rune" {
@@ -197,30 +212,6 @@ func runKlaraChestRoute(ctx context.Context, log *slog.Logger, proc *process.Ser
 			return fmt.Errorf("open chest %d: %w", i+1, err)
 		}
 		if picked != nil {
-			for _, drop := range drops {
-				if drop.Type != "rune" {
-					continue
-				}
-				state := world.FromSnapshot(probe.Snapshot())
-				if err := verifyKlaraTeleportTrialState(state); err != nil {
-					return err
-				}
-				distance := world.Distance(state.Player.Position, drop.Position)
-				if distance > klaraRuneHopReach {
-					log.Warn("rune beyond bounded pickup approach", "code", drop.Code, "chest", i+1, "distance", distance)
-					continue
-				}
-				if distance > klaraLootReach {
-					// Reuse the harvest's guarded Teleport and arrival check for nearby drops.
-					approach := []pathing.RoutePoint{{X: drop.Position.X, Y: drop.Position.Y}}
-					if err := runKlaraTeleportMovement(ctx, log, proc, probe, ctrl, window, ticks, state, approach, true, true, true); err != nil {
-						return fmt.Errorf("approach rune %s at chest %d: %w: %w", drop.Code, i+1, errKlaraHarvestTeleport, err)
-					}
-				}
-				if err := runKlaraLootPickup(ctx, log, proc, probe, ctrl, ticks, world.LowerKurast, drop, picked); err != nil {
-					return fmt.Errorf("pick up %s at chest %d: %w", drop.Code, i+1, err)
-				}
-			}
 			// Keep refilling after passing the low threshold during this harvest.
 			state := world.FromSnapshot(probe.Snapshot())
 			keys, known := klaraKeyCount(state)
@@ -244,6 +235,50 @@ func runKlaraChestRoute(ctx context.Context, log *slog.Logger, proc *process.Ser
 				if keys, known := klaraKeyCount(world.FromSnapshot(probe.Snapshot())); known && keys >= klaraKeyMax {
 					refillKeys = false
 					break
+				}
+			}
+			if err := restoreKlaraHarvestKeySlots(ctx, log, ctrl, func() world.State {
+				return world.FromSnapshot(probe.Snapshot())
+			}); err != nil {
+				return fmt.Errorf("restore key slots at chest %d: %w", i+1, err)
+			}
+			for _, drop := range drops {
+				if drop.Type != "rune" || !collectHarvestItem(ctx, drop.Code) {
+					continue
+				}
+				state := world.FromSnapshot(probe.Snapshot())
+				if err := verifyKlaraTeleportTrialState(state); err != nil {
+					return err
+				}
+				distance := world.Distance(state.Player.Position, drop.Position)
+				if distance > klaraRuneHopReach {
+					log.Warn("rune beyond bounded pickup approach", "code", drop.Code, "chest", i+1, "distance", distance)
+					continue
+				}
+				if distance > klaraLootReach {
+					// Reuse the harvest's guarded Teleport and arrival check for nearby drops.
+					approach := []pathing.RoutePoint{{X: drop.Position.X, Y: drop.Position.Y}}
+					if err := runKlaraTeleportMovement(ctx, log, proc, probe, ctrl, window, ticks, state, approach, true, true, true); err != nil {
+						return fmt.Errorf("approach rune %s at chest %d: %w: %w", drop.Code, i+1, errKlaraHarvestTeleport, err)
+					}
+				}
+				if err := runKlaraLootPickup(ctx, log, proc, probe, ctrl, ticks, world.LowerKurast, drop, picked); err != nil {
+					return fmt.Errorf("pick up %s at chest %d: %w", drop.Code, i+1, err)
+				}
+			}
+			for _, drop := range drops {
+				if !klaraPersonalLoot(drop) {
+					continue
+				}
+				state := world.FromSnapshot(probe.Snapshot())
+				if err := verifyKlaraTeleportTrialState(state); err != nil {
+					return err
+				}
+				if world.Distance(state.Player.Position, drop.Position) > klaraLootReach {
+					continue
+				}
+				if err := runKlaraLootPickup(ctx, log, proc, probe, ctrl, ticks, world.LowerKurast, drop, picked); err != nil {
+					return fmt.Errorf("pick up %s at chest %d: %w", drop.Code, i+1, err)
 				}
 			}
 		}

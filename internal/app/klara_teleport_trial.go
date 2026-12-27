@@ -105,6 +105,12 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 		return fmt.Errorf("bind teleport trial window: %w", err)
 	}
 	defer ctrl.Unbind()
+	keyMove, _ := ctx.Value(klaraKeyMoveTrialKey{}).(klaraLootCells)
+	if cast && keyMove.keys != 0 && !ctrl.Foreground() {
+		if err := ctrl.Focus(); err != nil {
+			return fmt.Errorf("focus Diablo for key move: %w", err)
+		}
+	}
 	jobPreflight, _ := ctx.Value(harvestPreflightKey{}).(bool)
 	if jobPreflight && !ctrl.Foreground() {
 		return errors.New("Focus the D2R window before the countdown ends.")
@@ -173,6 +179,11 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 		before = world.FromSnapshot(initial)
 		samples++
 	}
+	if keyMove.keys != 0 {
+		return runKlaraKeyMove(ctx, log, ctrl, func() world.State {
+			return world.FromSnapshot(probe.Snapshot())
+		}, before, keyMove, world.KurastDocks, cast)
+	}
 	resumeMenu := !before.Valid && before.Phase == world.GamePhaseMenu
 	resumeTown := before.Area.ID == world.KurastDocks && world.Distance(before.Player.Position, world.Position{X: 5118, Y: 5168}) > 5
 	if harvest && nextSpawn && cast && (resumeMenu || resumeTown) {
@@ -185,6 +196,12 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 		preflightCtx, stopPreflight = context.WithTimeout(ctx, 15*time.Second)
 		defer stopPreflight()
 	}
+	routeCtx := ctx
+	stopProgress := func() {}
+	if harvest && cast && nextSpawn {
+		routeCtx, stopProgress = startKlaraProgress(ctx, klaraProgressTimeout)
+	}
+	defer stopProgress()
 	if townPath != "" {
 		if err := preflightCtx.Err(); err != nil {
 			return err
@@ -235,9 +252,10 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 			}
 			log.Info("offline players command sent", "players", players)
 		}
-		if err := runKlaraTownTrial(ctx, log, townRoute, route, proc, probe, ctrl, ticker.C, initial, cast, harvest || healOnly, healOnly); err != nil {
+		if err := runKlaraTownTrial(routeCtx, log, townRoute, route, proc, probe, ctrl, ticker.C, initial, cast, harvest || healOnly, healOnly); err != nil {
 			if harvest && nextSpawn && cast {
-				return recoverKlaraHarvest(ctx, log, proc, probe, ctrl, window, ticker.C, err, true, nil)
+				stopProgress()
+				return recoverKlaraHarvest(ctx, log, proc, probe, ctrl, window, ticker.C, klaraProgressFailure(routeCtx, err), true, nil)
 			}
 			return err
 		}
@@ -279,6 +297,18 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 			identity.Difficulty != offlineHellDifficultyValue || !identity.MapSeedKnown || identity.MapSeed != klaraLowerKurastMapSeed {
 			return fmt.Errorf("stash read requires Klara in the verified offline Hell session")
 		}
+		occupied, err := klaraOccupiedCells(before)
+		if err != nil {
+			return err
+		}
+		log.Info("verified empty inventory cells", "mask", uint64(klaraAllInventoryCells&^occupied))
+		var keyCells klaraInventoryCells
+		for _, item := range before.InventoryItems() {
+			if item.Code == "key" {
+				keyCells |= klaraItemCells(item)
+			}
+		}
+		log.Info("verified inventory key cells", "mask", uint64(keyCells))
 		count, known := before.CollectionCount("r11")
 		log.Info("stash read", "area", before.Area.ID, "stash_open", before.UI.StashOpen, "tab_known", before.Collection.TabKnown,
 			"tab", before.Collection.Tab, "amn_count_known", known, "amn_count", count)
@@ -391,7 +421,10 @@ func RunKlaraTeleportTrial(ctx context.Context, log *slog.Logger, routePath, tow
 		return runKlaraRestartTrial(ctx, log, proc, probe, ctrl, window, ticker.C, world.FromSnapshot(probe.Snapshot()), cast, false, false)
 	}
 	if harvest {
-		if err := runKlaraChestRoute(ctx, log, proc, probe, ctrl, window, ticker.C, before, points, harvestChests, harvestApproaches, 0, false, &picked); err != nil {
+		err := runKlaraChestRoute(routeCtx, log, proc, probe, ctrl, window, ticker.C, before, points, harvestChests, harvestApproaches, 0, false, &picked)
+		err = klaraProgressFailure(routeCtx, err)
+		stopProgress()
+		if err != nil {
 			return recoverKlaraHarvest(ctx, log, proc, probe, ctrl, window, ticker.C, err, nextSpawn, stashRecoveredRunes)
 		}
 	} else {
@@ -432,6 +465,27 @@ func recoverKlaraHarvest(ctx context.Context, log *slog.Logger, proc *process.Se
 	ctrl *input.Controller, window input.WindowInfo, ticks <-chan time.Time, failure error, nextSpawn bool, afterReentry func() error,
 ) error {
 	recovery := world.FromSnapshot(probe.Snapshot())
+	// Wait out a transient incomplete read before attempting input. A known
+	// wrong character, difficulty, map, or death cannot authorize recovery.
+	readCtx, stopRead := context.WithTimeout(ctx, klaraProgressTimeout)
+	defer stopRead()
+	for klaraRecoveryReadIncomplete(recovery) {
+		select {
+		case <-readCtx.Done():
+			return errors.Join(failure, fmt.Errorf("harvest recovery could not verify the session: %w", readCtx.Err()))
+		case <-ticks:
+			if !ctrl.Foreground() || proc.Poll().State != process.StateAttached {
+				return errors.Join(failure, fmt.Errorf("harvest recovery lost Diablo focus or process"))
+			}
+			recovery = world.FromSnapshot(probe.Snapshot())
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return errors.Join(failure, err)
+	}
+	if len(recovery.ItemsByLocation(world.ItemLocationCursor)) != 0 {
+		return errors.Join(failure, fmt.Errorf("harvest recovery stopped because an item is on the cursor"))
+	}
 	if nextSpawn && recovery.Area.ID == world.KurastDocks {
 		if err := runKlaraRestartTrial(ctx, log, proc, probe, ctrl, window, ticks, recovery, true, true, false); err != nil {
 			return errors.Join(failure, fmt.Errorf("harvest town recovery: %w", err))
@@ -460,6 +514,17 @@ func recoverKlaraHarvest(ctx context.Context, log *slog.Logger, proc *process.Se
 		}
 		return nil
 	})
+}
+
+func klaraRecoveryReadIncomplete(state world.State) bool {
+	id := state.Identity
+	if (id.Valid && !strings.EqualFold(id.CharacterName, "Klara")) ||
+		(id.DifficultyKnown && id.Difficulty != offlineHellDifficultyValue) ||
+		(id.MapSeedKnown && id.MapSeed != klaraLowerKurastMapSeed) {
+		return false
+	}
+	return !state.Valid || !id.Valid || !id.DifficultyKnown || !id.MapSeedKnown ||
+		!state.UI.WaypointOpenKnown || !state.UI.CharacterOpenKnown
 }
 
 func finishKlaraHarvestFailure(recovery world.State, failure error, recoverSession func(reenter bool) error) error {
@@ -596,6 +661,7 @@ func runKlaraTeleportMovement(ctx context.Context, log *slog.Logger, proc *proce
 			position = landing
 			aim = destination
 			log.Info("teleport trial arrival confirmed", "hop", hops, "position", position, "target", target)
+			markKlaraProgress(ctx)
 		}
 	}
 	log.Info("teleport trial completed", "cast", cast, "hops", hops, "position", position)
@@ -680,7 +746,7 @@ func verifyKlaraTeleportTrialState(state world.State) error {
 	}
 	// End the isolated route before a low-life character spends several
 	// seconds waiting on movement, a chest, or a rune under enemy pressure.
-	const exitLifePercent = 70
+	const exitLifePercent = 80
 	state.Player.MaxHP = klaraTrialLifeMaximum(state.Player.MaxHP)
 	if state.Player.MaxHP == 0 || state.Player.HPPercent() < exitLifePercent {
 		return fmt.Errorf("%w: %d/%d life, require at least %d%%", errKlaraLifeGuard, state.Player.HP, state.Player.MaxHP, exitLifePercent)

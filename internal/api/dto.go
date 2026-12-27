@@ -11,6 +11,7 @@ type StatusDTO struct {
 	SchemaVersion  int                `json:"schema_version"`
 	CoreVersion    string             `json:"core_version"`
 	AppVersion     string             `json:"app_version"`
+	AppUpdatedAt   string             `json:"app_updated_at,omitempty"`
 	State          string             `json:"state"`
 	Generation     uint64             `json:"generation"`
 	PendingIntent  string             `json:"pending_intent,omitempty"`

@@ -8,10 +8,22 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Restart a Lower Kurast attempt after 15 seconds without verified route progress when the game session can be confirmed.
+- Show small and grand charm drop counts in Lower Kurast job history.
+- Add Dashboard pickup choices for rare rings, rare amulets, small charms, and grand charms.
+- Collect magic and unique grand charms and deposit them in Personal when three consecutive inventory cells are free.
+- Add a Kurast Docks trial that moves one misplaced key stack into an empty reserved inventory slot.
+- Add Edit and Delete to the Dashboard job menu and preserve past runs when a job is deleted.
+- Allow Lower Kurast desktop jobs to reserve inventory cells for loot and key refills, and limit stash transfers to loot cells.
+- Collect nearby magic and unique small charms in Lower Kurast and deposit them into Personal.
+- Add per-rune pickup checkboxes for Lower Kurast jobs.
+- Collect nearby rare rings during Lower Kurast harvests and verify deposits into Personal.
+- Show verified rare-ring pickup counts in Lower Kurast job history.
+- Collect nearby rare amulets, deposit them into Personal, and count verified pickups in job history.
 - Refill regular keys from Lower Kurast chest drops when Klara has fewer than 12 keys, with a maximum of 36 per inventory.
 - Capture replacement Lower Kurast maps from the live waypoint and six manually marked chest stops.
 - Locate orange loot labels from the game screen and verify rune pickup within a two-second budget.
-- Abort isolated Lower Kurast actions below 70% life so the harvest can attempt an early Save and Exit.
+- Abort isolated Lower Kurast actions below 80% life so the harvest can attempt an early Save and Exit.
 - Save and Exit after a stuck harvest and resume from a verified Hell spawn when running a batch.
 - Allow the first deposit of a rune when the Runes tab omits its empty slot.
 - Hide unavailable farming and character controls when the desktop is in read-only mode.
@@ -47,6 +59,9 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 - Show the launch timestamp next to the app version in the sidebar
 
 ### Changed
+- Return misplaced key stacks to their reserved cells after Lower Kurast chest refills.
+- Use a borderless vertical ellipsis for Dashboard job actions.
+- Show only timing, outcomes, and item totals in expanded Lower Kurast job history.
 - Distinguish saved setup, live readings, and unavailable automation across Dashboard, Settings, Pickit, and Routes in read-only mode.
 - Keep the Routes browsing character selected in read-only mode before farming setup is complete.
 - Distinguish read-only Game state availability from unsupported automation in the desktop UI

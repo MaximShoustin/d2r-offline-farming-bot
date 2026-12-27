@@ -1,10 +1,20 @@
 // Code generated from internal/api/schema/openapi.json; DO NOT EDIT.
 
+export interface HarvestRunePreferenceDTO {
+  code: string;
+  name: string;
+  collect: boolean;
+}
+
 export interface HarvestAttemptDTO {
   number: number;
   seconds: number;
   chests: number;
   keys: number;
+  rings?: number;
+  amulets?: number;
+  small_charms_found?: number;
+  grand_charms_found?: number;
   runes: Array<string>;
   deposits: Array<string>;
   reason?: string;
@@ -35,6 +45,7 @@ export interface StatusDTO {
   schema_version: number;
   core_version: string;
   app_version: string;
+  app_updated_at?: string;
   state: string;
   generation: number;
   lifecycle_phase: string;
@@ -1085,7 +1096,7 @@ export function createHarvestJob(request: HarvestJobCreateRequest, token: string
   return sendJSON<HarvestJobDTO>("/api/v1/jobs", "POST", request, token);
 }
 
-export function controlHarvestJob(id: string, action: "start" | "stop", token: string): Promise<void> {
+export function controlHarvestJob(id: string, action: "start" | "stop" | "delete", token: string): Promise<void> {
   return sendJSON<void>("/api/v1/jobs/" + encodeURIComponent(id) + "/" + action, "POST", {}, token);
 }
 

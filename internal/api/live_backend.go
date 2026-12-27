@@ -339,7 +339,7 @@ func (b *LiveBackend) Update(runtime app.UIStatusSnapshot, supervisor app.Superv
 	b.mu.Lock()
 	previous := b.status
 	status := StatusDTO{
-		CoreVersion: previous.CoreVersion, AppVersion: previous.AppVersion, State: string(supervisor.State), Generation: supervisor.Generation,
+		CoreVersion: previous.CoreVersion, AppVersion: previous.AppVersion, AppUpdatedAt: previous.AppUpdatedAt, State: string(supervisor.State), Generation: supervisor.Generation,
 		LifecyclePhase: string(supervisor.State), PendingIntent: string(supervisor.PendingIntent), ActiveRunID: supervisor.ActiveRunID,
 		RunInstanceID: supervisor.RunInstanceID, GameID: supervisor.GameID, RecoveryStep: runtime.RecoveryStep, RunProgress: runProgressDTO(runtime.RunProgress),
 		D2R:           D2RDTO{State: runtime.ProcessState, PID: runtime.PID, WindowBound: runtime.WindowBound, ClientWidth: runtime.ClientWidth, ClientHeight: runtime.ClientHeight},
