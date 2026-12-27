@@ -7,6 +7,73 @@ Versionierung nach [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Restart a Lower Kurast attempt after 15 seconds without verified route progress when the game session can be confirmed.
+- Show small and grand charm drop counts in Lower Kurast job history.
+- Add Dashboard pickup choices for rare rings, rare amulets, small charms, and grand charms.
+- Collect magic and unique grand charms and deposit them in Personal when three consecutive inventory cells are free.
+- Add a Kurast Docks trial that moves one misplaced key stack into an empty reserved inventory slot.
+- Add Edit and Delete to the Dashboard job menu and preserve past runs when a job is deleted.
+- Allow Lower Kurast desktop jobs to reserve inventory cells for loot and key refills, and limit stash transfers to loot cells.
+- Collect nearby magic and unique small charms in Lower Kurast and deposit them into Personal.
+- Add per-rune pickup checkboxes for Lower Kurast jobs.
+- Collect nearby rare rings during Lower Kurast harvests and verify deposits into Personal.
+- Show verified rare-ring pickup counts in Lower Kurast job history.
+- Collect nearby rare amulets, deposit them into Personal, and count verified pickups in job history.
+- Refill regular keys from Lower Kurast chest drops when Klara has fewer than 12 keys, with a maximum of 36 per inventory.
+- Capture replacement Lower Kurast maps from the live waypoint and six manually marked chest stops.
+- Locate orange loot labels from the game screen and verify rune pickup within a two-second budget.
+- Abort isolated Lower Kurast actions below 80% life so the harvest can attempt an early Save and Exit.
+- Save and Exit after a stuck harvest and resume from a verified Hell spawn when running a batch.
+- Allow the first deposit of a rune when the Runes tab omits its empty slot.
+- Hide unavailable farming and character controls when the desktop is in read-only mode.
+- Add editable Lower Kurast jobs to the Dashboard with a five-second countdown, cancellation, and job results in History.
+- Allow finished Lower Kurast jobs to run again and retain each batch in History.
+- Show rune icons in job history and the last verified Runes stash counts on the Dashboard.
+- End an isolated harvest on a failed Teleport and re-enter Hell once when Klara is still alive.
+- Visit Ormus when Klara is below full life and require verified full life before leaving Kurast Docks.
+- Route harvested runes to the Runes tab after the verified Hell restart, with count and inventory checks for each deposit.
+- Add an isolated one-click trial to switch the open stash from Basic to Runes.
+- Add an isolated Kurast Docks walk from the recorded spawn to the stash.
+- Tap Alt before isolated Lower Kurast rune pickups to show ground labels with Timed Show Items.
+- Save and exit after a failed Lower Kurast harvest action when the offline session and pause menu can be verified.
+- Add an isolated six-chest Lower Kurast harvest trial with rune pickup and one verified Hell restart.
+- Add an isolated trial that verifies a single Amn deposit into the active Runes tab.
+- Add an isolated pickup trial that verifies the observed Amn Rune moves from the ground into Klara’s inventory.
+- Add an isolated trial that resumes at Klara’s open first chest and verifies the remaining five Lower Kurast chest openings.
+- Add an isolated first-chest trial that verifies the chest opened and reports nearby rune drops.
+- Add an isolated movement trial that visits all six Lower Kurast chest approaches and restarts once on Hell.
+- Require verified Hell, Kurast Docks, and the expected map seed before Klara’s restart can continue to the route.
+- Add 1920×1080 fullscreen calibration for Lower Kurast waypoint selection, Save and Exit, and offline restart controls.
+- Show verified live difficulty in the read-only feed and Dashboard for D2R 3.4.95032.
+- Capture and export Klara’s manual Kurast Docks and Lower Kurast paths from the read-only D2R feed.
+- Add an all-runes Pickit profile for Lower Kurast
+- Add `--web-only` to serve the browser UI without connecting to D2R
+- Add a live D2R game state view with pause and resume controls
+- Add a Clear button to the Game state event feed
+- Show observed inventory and other tracked menu openings and closings in Game state
+- Show character stats panel openings and closings on D2R 3.4.95032
+- Show read-only hover target changes on D2R 3.4.95032
+- Show observed movement and item changes, the latest D2R snapshot, and bot keyboard and mouse output in Game state
+- Add read-only coordinates and item observations for D2R 3.4.95032 in Game state
+- Show the launch timestamp next to the app version in the sidebar
+
+### Changed
+- Return misplaced key stacks to their reserved cells after Lower Kurast chest refills.
+- Use a borderless vertical ellipsis for Dashboard job actions.
+- Show only timing, outcomes, and item totals in expanded Lower Kurast job history.
+- Distinguish saved setup, live readings, and unavailable automation across Dashboard, Settings, Pickit, and Routes in read-only mode.
+- Keep the Routes browsing character selected in read-only mode before farming setup is complete.
+- Distinguish read-only Game state availability from unsupported automation in the desktop UI
+- Show a searchable Game state feed with expandable event and connection details
+
+### Fixed
+- Fix false Waypoint events when opening the Quit menu on D2R 3.4.95032
+- Recognize manual pickups that pass through the cursor in Game state
+
+### Removed
+- Remove German language support from the desktop app, browser UI, and installer
+
 ## [0.28.0] - 2026-10-01
 
 ### Added

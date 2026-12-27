@@ -267,6 +267,23 @@ func TestValidateOfflineExitWindow(t *testing.T) {
 	}
 }
 
+func TestOfflineSaveExitPoint(t *testing.T) {
+	for _, tc := range []struct{ width, height, x, y int }{
+		{1280, 720, 640, 327},
+		{1920, 1080, 960, 475},
+	} {
+		ctrl := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: tc.width, ClientHeight: tc.height}}
+		x, y, err := offlineSaveExitPoint(ctrl)
+		if err != nil || x != tc.x || y != tc.y {
+			t.Fatalf("offlineSaveExitPoint at %dx%d = (%d, %d), %v", tc.width, tc.height, x, y, err)
+		}
+	}
+	ctrl := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1200}}
+	if _, _, err := offlineSaveExitPoint(ctrl); err == nil {
+		t.Fatal("expected unsupported geometry to be rejected")
+	}
+}
+
 func TestOfflineExitModeForAuthorization(t *testing.T) {
 	if mode, err := offlineExitModeForAuthorization(ExitAuthorizationVerifiedRogueTown); err != nil || mode != offlineExitVerifiedRogueTown {
 		t.Fatalf("verified town mode=%d err=%v", mode, err)

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
-import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate, resolveDesktopLanguage } from "./desktop-settings.js";
+import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate } from "./desktop-settings.js";
 
 const roots: string[] = [];
 
@@ -49,11 +49,11 @@ describe("DesktopSettingsStore", () => {
     await expect(store.load()).resolves.toEqual({ settings: desktopSettingsDefaults(), recovered: true });
   });
 
-  it.each([1, 2] as const)("migriert Schema %s ohne Recovery mit deutscher Bestandssprache", async (schemaVersion) => {
+  it.each([1, 2, 3] as const)("loads schema %s in English and preserves preferences", async (schemaVersion) => {
     const { store, path } = await newStoreWithPath();
-    await writeFile(path, JSON.stringify({ schema_version: schemaVersion, autostart: true, onboarding_completed: true }), "utf8");
+    await writeFile(path, JSON.stringify({ schema_version: schemaVersion, ...(schemaVersion === 3 ? { language: "de" } : {}), autostart: true, onboarding_completed: true }), "utf8");
     await expect(store.load()).resolves.toEqual({
-      settings: { schema_version: 3, language: "de", autostart: true, onboarding_completed: true },
+      settings: { schema_version: 3, language: "en", autostart: true, onboarding_completed: true },
       recovered: false,
     });
   });
@@ -66,12 +66,11 @@ describe("DesktopSettingsStore", () => {
 
   it("validiert IPC-Teilaktualisierungen feldgenau", () => {
     expect(parseDesktopSettingsUpdate({ selected_character: "MrBones", selected_difficulty: "nightmare" })).toEqual({ selected_character: "MrBones", selected_difficulty: "nightmare" });
-    expect(parseDesktopSettingsUpdate({ language: "en" })).toEqual({ language: "en" });
     expect(parseDesktopSettingsUpdate({ autostart: true })).toEqual({ autostart: true });
     expect(() => parseDesktopSettingsUpdate({})).toThrow("keine Änderung");
     expect(() => parseDesktopSettingsUpdate({ selected_character: undefined })).toThrow("ungültig");
     expect(() => parseDesktopSettingsUpdate({ selected_character: "MrBones", input_enabled: true })).toThrow("Unbekanntes");
-    expect(() => parseDesktopSettingsUpdate({ language: "fr" })).toThrow("de oder en");
+    expect(() => parseDesktopSettingsUpdate({ language: "de" })).toThrow("Unbekanntes");
   });
 
   it("behält bei einem Fehler vor dem Replace die alte Datei bytegleich", async () => {
@@ -79,7 +78,7 @@ describe("DesktopSettingsStore", () => {
     const original = '{"schema_version":1,"autostart":false,"onboarding_completed":true}\n';
     await writeFile(path, original, "utf8");
     const store = new DesktopSettingsStore(path, { beforeReplace: () => { throw new Error("simulierter Replace-Fehler"); } });
-    await expect(store.save({ schema_version: 3, language: "de", autostart: true, onboarding_completed: true })).rejects.toThrow("simulierter Replace-Fehler");
+    await expect(store.save({ schema_version: 3, language: "en", autostart: true, onboarding_completed: true })).rejects.toThrow("simulierter Replace-Fehler");
     await expect(readFile(path, "utf8")).resolves.toBe(original);
   });
 
@@ -87,13 +86,13 @@ describe("DesktopSettingsStore", () => {
     expect(() => new DesktopSettingsStore("desktop-settings.json")).toThrow("absolut");
   });
 
-  it("leitet frische Defaults aus der Systemsprache ab, ohne den Zielroot anzulegen", async () => {
+  it("returns English defaults without creating the data root", async () => {
     const root = await mkdtemp(join(tmpdir(), "d2rbot-desktop-settings-default-"));
     roots.push(root);
     const targetRoot = join(root, "not-yet-provisioned");
-    const store = new DesktopSettingsStore(join(targetRoot, "desktop-settings.json"), {}, "en");
+    const store = new DesktopSettingsStore(join(targetRoot, "desktop-settings.json"));
 
-    await expect(store.load()).resolves.toEqual({ settings: desktopSettingsDefaults("en"), recovered: false });
+    await expect(store.load()).resolves.toEqual({ settings: desktopSettingsDefaults(), recovered: false });
     await expect(stat(targetRoot)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
@@ -106,9 +105,6 @@ describe("DesktopSettingsStore", () => {
     });
   });
 
-  it.each([["de-AT", "de"], ["de_DE", "de"], ["en-GB", "en"], ["fr-FR", "en"]] as const)("löst die Systemsprache %s als %s auf", (input, expected) => {
-    expect(resolveDesktopLanguage(input)).toBe(expected);
-  });
 });
 
 async function newStore(): Promise<DesktopSettingsStore> {

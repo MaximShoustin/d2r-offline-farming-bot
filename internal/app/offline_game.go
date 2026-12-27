@@ -22,6 +22,8 @@ const (
 	offlineCharacterSettleDelay   = 1200 * time.Millisecond
 	offlinePlayX                  = 640
 	offlinePlayY                  = 648
+	klaraLowerKurastMapSeed       = 466817790
+	offlineHellDifficultyValue    = 2
 )
 
 var offlineCharacterNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -126,6 +128,19 @@ func (m *offlineStartMachine) tick(now time.Time, state world.State) (offlineSta
 		if m.verifyClass && state.Identity.Class != m.expectedClass {
 			return offlineStartNoAction, false, fmt.Errorf("offline game start expected class %s, got %s", m.expectedClass, state.Identity.Class)
 		}
+		if strings.EqualFold(m.character, "Klara") {
+			if state.Area.ID != world.KurastDocks {
+				return offlineStartNoAction, false, fmt.Errorf("Klara restart expected Kurast Docks, got area %d", state.Area.ID)
+			}
+			if !state.Identity.DifficultyKnown || !state.Identity.MapSeedKnown {
+				m.stableTicks = 0
+				return offlineStartNoAction, false, nil
+			}
+			if state.Identity.Difficulty != offlineHellDifficultyValue || state.Identity.MapSeed != klaraLowerKurastMapSeed {
+				return offlineStartNoAction, false, fmt.Errorf("Klara restart expected Hell and map seed %d, got difficulty %d and seed %d",
+					klaraLowerKurastMapSeed, state.Identity.Difficulty, state.Identity.MapSeed)
+			}
+		}
 		if _, _, err := freshGameOriginAct(state.Area.ID); err != nil {
 			return offlineStartNoAction, false, fmt.Errorf("offline game start expected supported town: %w", err)
 		}
@@ -185,8 +200,26 @@ func selectOfflineDifficulty(ctrl offlineDifficultyController, difficulty offlin
 }
 
 func clickOfflinePoint(ctrl offlineDifficultyController, x, y int, label string) error {
-	if err := validateOfflineExitWindow(ctrl); err != nil {
+	win, err := offlineFrontendWindow(ctrl)
+	if err != nil {
 		return err
+	}
+	if win.ClientWidth == 1920 {
+		// Click the measured fullscreen controls. Matching still uses the
+		// reference image coordinate space.
+		switch y {
+		case offlinePlayY:
+			y = 970
+		case 311:
+			y = 455
+		case 355:
+			y = 520
+		case 403:
+			y = 585
+		default:
+			return fmt.Errorf("offline frontend: no fullscreen point for %s", label)
+		}
+		x = 960
 	}
 	if err := ctrl.Focus(); err != nil {
 		return fmt.Errorf("focus before %s: %w", label, err)
@@ -201,17 +234,35 @@ func clickOfflinePoint(ctrl offlineDifficultyController, x, y int, label string)
 }
 
 func verifyOfflineAnchor(ctrl offlineDifficultyController, anchors ...screenAnchor) (map[string]float64, error) {
-	if err := validateOfflineExitWindow(ctrl); err != nil {
+	return verifyOfflineAnchors(ctrl, nil, anchors...)
+}
+
+func verifyOfflineAnchors(ctrl offlineDifficultyController, competing *screenAnchor, anchors ...screenAnchor) (map[string]float64, error) {
+	win, err := offlineFrontendWindow(ctrl)
+	if err != nil {
 		return nil, err
 	}
 	if err := ctrl.Focus(); err != nil {
 		return nil, fmt.Errorf("focus before screen verification: %w", err)
 	}
-	img, err := ctrl.CaptureClient()
+	img, err := captureOfflineFrontend(ctrl, win)
 	if err != nil {
 		return nil, fmt.Errorf("capture before screen verification: %w", err)
 	}
+	return matchOfflineAnchorCapture(img, competing, anchors...)
+}
+
+func matchOfflineAnchorCapture(img image.Image, competing *screenAnchor, anchors ...screenAnchor) (map[string]float64, error) {
 	scores := make(map[string]float64, len(anchors))
+	var competingScore float64
+	if competing != nil {
+		score, err := matchScreenAnchor(img, *competing)
+		if err != nil {
+			return nil, err
+		}
+		competingScore = score
+		scores[competing.name] = competingScore
+	}
 	for _, anchor := range anchors {
 		score, err := matchScreenAnchor(img, anchor)
 		if err != nil {
@@ -219,6 +270,9 @@ func verifyOfflineAnchor(ctrl offlineDifficultyController, anchors ...screenAnch
 		}
 		scores[anchor.name] = score
 		maximum := anchor.maximumMeanDifference()
+		if competing != nil {
+			maximum = min(maximum, competingScore-characterScreenAnchorMargin)
+		}
 		if score > maximum {
 			return scores, &screenAnchorMismatchError{name: anchor.name, difference: score, maximum: maximum}
 		}
@@ -233,6 +287,39 @@ func verifyOfflineAnchor(ctrl offlineDifficultyController, anchors ...screenAnch
 		}
 	}
 	return scores, nil
+}
+
+func offlineFrontendWindow(ctrl offlineWindowController) (input.WindowInfo, error) {
+	win, ok := ctrl.Window()
+	if !ok {
+		return input.WindowInfo{}, fmt.Errorf("offline frontend: input window not bound")
+	}
+	if (win.ClientWidth == 1280 && win.ClientHeight == 720) || (win.ClientWidth == 1920 && win.ClientHeight == 1080) {
+		return win, nil
+	}
+	return input.WindowInfo{}, fmt.Errorf("offline frontend requires 1280x720 or 1920x1080, got %dx%d", win.ClientWidth, win.ClientHeight)
+}
+
+func captureOfflineFrontend(ctrl offlineDifficultyController, win input.WindowInfo) (*image.RGBA, error) {
+	img, err := ctrl.CaptureClient()
+	if err != nil {
+		return nil, err
+	}
+	if img == nil || img.Bounds() != image.Rect(0, 0, win.ClientWidth, win.ClientHeight) {
+		return nil, fmt.Errorf("offline frontend: capture size differs from the verified client")
+	}
+	if win.ClientWidth == offlineDifficultyClientWidth {
+		return img, nil
+	}
+	// Normalize fullscreen captures to the coordinate space of the existing
+	// reference images. The matcher still requires the same scores and borders.
+	normalized := image.NewRGBA(image.Rect(0, 0, offlineDifficultyClientWidth, offlineDifficultyClientHeight))
+	for y := 0; y < offlineDifficultyClientHeight; y++ {
+		for x := 0; x < offlineDifficultyClientWidth; x++ {
+			normalized.SetRGBA(x, y, img.RGBAAt(x*3/2, y*3/2))
+		}
+	}
+	return normalized, nil
 }
 
 func canceledInputOperationError(ctx context.Context, status input.Status, stopHotkey string) error {
@@ -265,6 +352,9 @@ func (rt *Runtime) runOfflineDifficultyTest(parent context.Context, rawDifficult
 }
 
 func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, difficulty offlineDifficulty, character string, expectedClass world.CharacterClass, verifyClass bool, characterAnchorRect image.Rectangle) error {
+	if strings.EqualFold(character, "Klara") && difficulty != offlineDifficultyHell {
+		return fmt.Errorf("Klara restart requires Hell")
+	}
 	ctrl, ok := rt.Input.(offlineDifficultyController)
 	if !ok {
 		return fmt.Errorf("offline game start: controller lacks click or screenshot support")
@@ -342,7 +432,7 @@ func (rt *Runtime) runOfflineDifficultyForCharacter(parent context.Context, diff
 				if !playClicked || difficultyClicked {
 					return fmt.Errorf("offline game start invariant: invalid difficulty click order")
 				}
-				scores, err := verifyOfflineAnchor(ctrl, difficultyAnchor)
+				scores, err := verifyOfflineAnchors(ctrl, &playAnchor, difficultyAnchor)
 				if err != nil {
 					var mismatch *screenAnchorMismatchError
 					if errors.As(err, &mismatch) {

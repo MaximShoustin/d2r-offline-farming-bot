@@ -148,7 +148,8 @@ func (w *WaypointActions) SelectWaypointTarget(ctx context.Context, state world.
 		return WaypointActionResult{Status: WaypointActionUIUnconfirmed, Reason: string(WaypointActionUIUnconfirmed), Done: true}
 	}
 	window, bound := w.input.Window()
-	if !bound || window.ClientWidth != action.ClientWidth || window.ClientHeight != action.ClientHeight {
+	action, geometryOK := action.atClientSize(window.ClientWidth, window.ClientHeight)
+	if !bound || !geometryOK {
 		return WaypointActionResult{Status: WaypointActionUnsupportedResolution, Reason: string(WaypointActionUnsupportedResolution), Done: true}
 	}
 	if !w.menuOpenReady(state, now) {

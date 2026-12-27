@@ -66,6 +66,8 @@ type runState struct {
 	world                worldLoopState
 	input                inputLoopState
 	bindingsPrecheckDone bool
+	gameFeedProbe        *memory.ProbeReader
+	gameFeedPrevious     world.State
 }
 
 type inputLoopState struct {
@@ -90,6 +92,7 @@ type runTickMode int
 const (
 	runTickModeFull runTickMode = iota
 	runTickModeSnapshotOnly
+	runTickModeUIMonitor
 )
 
 // pollQueueSnapshot updates process/input/world state without bindings precheck,
@@ -181,8 +184,13 @@ func (rt *Runtime) runTickWithMode(ctx context.Context, state *runState, mode ru
 		}
 		state.input = inputLoopState{}
 		state.bindingsPrecheckDone = false
+		state.gameFeedProbe = nil
+		state.gameFeedPrevious = world.State{}
 		prev := rt.World.Current()
 		cur := rt.World.Reset(time.Now(), worldResetReasonProcessLost)
+		if feed := rt.Options.GameFeed; feed != nil {
+			feed.observeSnapshot(memory.Snapshot{At: cur.At, Reason: cur.Reason})
+		}
 		if rt.Options.Probe && worldShouldLog(prev, cur, state.world.lastLog, worldHeartbeat, state.world.forceLog, rt.Options.Verbose) {
 			rt.logWorldState(prev, cur, worldLogIsHeartbeat(state.world.lastLog, worldHeartbeat), rt.Options.Verbose)
 		}
@@ -192,8 +200,12 @@ func (rt *Runtime) runTickWithMode(ctx context.Context, state *runState, mode ru
 		state.lastLoggedState = process.StateLost
 		return nil
 	}
-	if rt.CompatibilitySnapshot().State != D2RCompatibilityCompatible {
+	compatibility := rt.CompatibilitySnapshot()
+	if compatibility.State != D2RCompatibilityCompatible {
 		rt.Input.Unbind()
+		if mode == runTickModeUIMonitor && compatibility.GameStateMode == "read_only" {
+			rt.pollGameFeedDiagnostic(state, compatibility.ActualVersion)
+		}
 		return nil
 	}
 
@@ -203,7 +215,14 @@ func (rt *Runtime) runTickWithMode(ctx context.Context, state *runState, mode ru
 
 	snap := rt.Probe.Snapshot()
 	rt.lastSnapshot = snap
+	var previous world.State
+	if rt.Options.GameFeed != nil {
+		previous = rt.World.Current()
+	}
 	cur := rt.World.Update(snap)
+	if feed := rt.Options.GameFeed; feed != nil {
+		feed.observeWorld(previous, cur)
+	}
 	if mode == runTickModeFull && rt.storageCompaction != nil {
 		rt.storageCompaction.observePause(cur, time.Now())
 	}

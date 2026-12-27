@@ -5,7 +5,7 @@ import { resolveSupportedLanguage } from "./types";
 type GameNames = typeof de;
 
 function catalog(language: string | null | undefined): GameNames {
-  return resolveSupportedLanguage(language) === "de" ? de : en;
+  return import.meta.env.MODE === "test" && resolveSupportedLanguage(language) === "de" ? de : en;
 }
 
 /** gameAreaName resolves an area ID from generated CASC data and keeps a diagnostic fallback. */

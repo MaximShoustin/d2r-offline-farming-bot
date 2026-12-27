@@ -48,7 +48,11 @@ Vor `compatible` werden nicht ausgeführt:
 
 Read-only Prozessdiagnose, Status, Routenbibliothek, Historie und Einstellungen bleiben erreichbar. Pause, Stop-after-run und Emergency Stop bleiben als reine Safety-Intents für einen bereits laufenden Supervisor zulässig.
 
+Der Spielzustand darf für D2R `3.4.95032` ein separat geprüftes Leseprofil verwenden. Dieses Profil ändert den Kompatibilitätsstatus nicht und liefert keine Daten an Supervisor- oder Input-Entscheidungen.
+
 Das API-Statusobjekt enthält `app_version`, `core_version` und die vollständige pfadfreie `compatibility`-Projektion. Änderungen werden als begrenztes SSE-Ereignis `compatibility_changed` publiziert.
+
+The core status field `compatibility.game_state_mode` reports `unavailable`, `read_only`, or `normal`. It describes probe availability. The feed reports separately whether a valid snapshot has arrived. For `read_only`, the dashboard shows that Game state is available and marks automation as **Not supported yet**. Gameplay commands still require `compatibility.state: compatible`.
 
 ## Administrator-Neustart
 
@@ -67,4 +71,10 @@ Die automatisierte Matrix deckt Match, Actual-Mismatch, fehlende/kaputte Resourc
 
 ---
 *Zuletzt aktualisiert: 22. Juli 2026*
+
+# Read-only desktop status
+
+In read-only mode, Dashboard reports whether the passive Game State feed has a valid snapshot. The configured character and difficulty describe the saved run setup. On D2R 3.4.95032, Dashboard shows live difficulty when the two diagnostic reads agree on a supported value and the in-game identity is stable. The menu and unreadable or inconsistent samples have no verified difficulty. Settings and Pickit can still be edited when the session allows it. Routes can be browsed while standard recording, live testing, and farming controls stay locked.
+
+On D2R 3.4.95032, select Klara in Routes to capture a manual Kurast Docks walk or Lower Kurast teleport path using the passive feed. Confirm Hell in the game and in the capture panel. Start the Kurast Docks segment at spawn and open the waypoint before finishing. Start the Lower Kurast segment near the waypoint, stop at all six chests in order, and finish beside chest six. Finish exports a JSON draft for review. Standard route recording, playback, and farming remain gated.
 

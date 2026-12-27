@@ -1,0 +1,24 @@
+.rune-icons { display: inline-flex; flex-wrap: wrap; gap: .4rem; vertical-align: middle; }
+.rune-stash-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); width: min(100%, 50rem); }
+.rune-stash-grid > :nth-child(30) { grid-column: 8; }
+.rune-stash-grid > :nth-child(32) { grid-column: 1; grid-row: 5; }
+.rune-stash-grid > :nth-child(33) { grid-column: 9; grid-row: 5; }
+.rune-stash-grid .rune-symbol { max-width: 100%; }
+.rune-icon { display: inline-flex; align-items: center; gap: .35rem; position: relative; border: 1px solid var(--border); border-radius: .4rem; background: var(--surface-1); padding: .15rem .4rem; }
+.rune-symbol { width: 32px; height: 32px; flex: 0 0 32px; background: url("./original-runes.png") no-repeat var(--rune-x, 0) var(--rune-y, 0) / 352px 96px; }
+.rune-symbol[data-column="1"] { --rune-x: -32px; }
+.rune-symbol[data-column="2"] { --rune-x: -64px; }
+.rune-symbol[data-column="3"] { --rune-x: -96px; }
+.rune-symbol[data-column="4"] { --rune-x: -128px; }
+.rune-symbol[data-column="5"] { --rune-x: -160px; }
+.rune-symbol[data-column="6"] { --rune-x: -192px; }
+.rune-symbol[data-column="7"] { --rune-x: -224px; }
+.rune-symbol[data-column="8"] { --rune-x: -256px; }
+.rune-symbol[data-column="9"] { --rune-x: -288px; }
+.rune-symbol[data-column="10"] { --rune-x: -320px; }
+.rune-symbol[data-row="1"] { --rune-y: -32px; }
+.rune-symbol[data-row="2"] { --rune-y: -64px; }
+.rune-count { font-variant-numeric: tabular-nums; }
+.rune-icon-empty > span { opacity: .5; }
+.rune-collect { margin: 0; flex: none; accent-color: var(--gold); }
+.rune-icon:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; inset-block-end: calc(100% + .25rem); inset-inline-start: 0; z-index: 2; white-space: nowrap; background: #19151b; color: #fff; border: 1px solid var(--border); border-radius: .3rem; padding: .15rem .35rem; }

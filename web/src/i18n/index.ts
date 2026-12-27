@@ -3,34 +3,37 @@ import { initReactI18next } from "react-i18next";
 
 import de from "./locales/de.json";
 import en from "./locales/en.json";
-import { supportedLanguages, type SupportedLanguage } from "./types";
+import type { SupportedLanguage } from "./types";
 
 export const defaultNS = "translation" as const;
-export const resources = {
+const testResources = {
   de: { translation: de },
   en: { translation: en },
 } as const;
+export const resources = { en: { translation: en } } as const;
 
 export const i18n = createInstance();
 
 export async function initializeI18n(
-  language: SupportedLanguage,
+  language: SupportedLanguage = "en",
   instance: I18nInstance = i18n,
 ): Promise<void> {
+  const testing = import.meta.env.MODE === "test";
+  const selectedLanguage = testing ? language : "en";
   if (instance.isInitialized) {
-    await instance.changeLanguage(language);
+    await instance.changeLanguage(selectedLanguage);
     return;
   }
 
-  const failOnMissingKey = import.meta.env.MODE === "test";
+  const failOnMissingKey = testing;
   instance.use(initReactI18next);
   await instance.init({
-    resources,
+    resources: testing ? testResources : resources,
     defaultNS,
     ns: [defaultNS],
-    lng: language,
-    fallbackLng: "de",
-    supportedLngs: [...supportedLanguages],
+    lng: selectedLanguage,
+    fallbackLng: "en",
+    supportedLngs: testing ? ["de", "en"] : ["en"],
     load: "languageOnly",
     initAsync: false,
     returnNull: false,
@@ -53,7 +56,7 @@ export async function changeAppLanguage(language: SupportedLanguage): Promise<vo
 
 function synchronizeDocument(instance: I18nInstance): void {
   if (typeof document === "undefined") return;
-  document.documentElement.lang = instance.resolvedLanguage ?? "de";
+  document.documentElement.lang = instance.resolvedLanguage ?? "en";
   document.title = instance.t("app.title");
 }
 

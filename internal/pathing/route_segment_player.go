@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
@@ -71,7 +72,7 @@ type RouteProgress struct {
 }
 
 // RouteSegmentPlayer replays exactly one validated route segment.
-// States: points → transition → complete; any invalid state terminates fail-closed.
+// States: points â†’ transition â†’ complete; any invalid state terminates fail-closed.
 type RouteSegmentPlayer struct {
 	navigator         SegmentNavigator
 	route             Route
@@ -141,7 +142,7 @@ func (p *RouteSegmentPlayer) Tick(ctx context.Context, state world.State) (bool,
 		return false, nil
 	}
 	expectedClass, _ := parseCharacterClass(p.route.Binding.CharacterClass)
-	if !state.Identity.Valid || state.Identity.CharacterName != p.route.Binding.CharacterName || state.Identity.Class != expectedClass {
+	if !state.Identity.Valid || !strings.EqualFold(state.Identity.CharacterName, p.route.Binding.CharacterName) || state.Identity.Class != expectedClass {
 		p.navigator.Reset()
 		return false, ErrGameIdentityUnavailable
 	}
@@ -212,7 +213,7 @@ func (p *RouteSegmentPlayer) Progress(state world.State) (RouteProgress, bool) {
 		return RouteProgress{}, false
 	}
 	expectedClass, _ := parseCharacterClass(p.route.Binding.CharacterClass)
-	if !state.Identity.Valid || state.Identity.CharacterName != p.route.Binding.CharacterName || state.Identity.Class != expectedClass {
+	if !state.Identity.Valid || !strings.EqualFold(state.Identity.CharacterName, p.route.Binding.CharacterName) || state.Identity.Class != expectedClass {
 		return RouteProgress{}, false
 	}
 	if p.transition {
@@ -263,7 +264,7 @@ func (p *RouteSegmentPlayer) SyncReached(state world.State) error {
 		return fmt.Errorf("route point sync requires valid in-game state")
 	}
 	expectedClass, _ := parseCharacterClass(p.route.Binding.CharacterClass)
-	if !state.Identity.Valid || state.Identity.CharacterName != p.route.Binding.CharacterName || state.Identity.Class != expectedClass {
+	if !state.Identity.Valid || !strings.EqualFold(state.Identity.CharacterName, p.route.Binding.CharacterName) || state.Identity.Class != expectedClass {
 		return ErrGameIdentityUnavailable
 	}
 	if p.transition {
@@ -290,7 +291,7 @@ func (p *RouteSegmentPlayer) ReconcileForward(state world.State) (bool, error) {
 		return false, fmt.Errorf("route forward reconciliation requires valid in-game state")
 	}
 	expectedClass, _ := parseCharacterClass(p.route.Binding.CharacterClass)
-	if !state.Identity.Valid || state.Identity.CharacterName != p.route.Binding.CharacterName || state.Identity.Class != expectedClass {
+	if !state.Identity.Valid || !strings.EqualFold(state.Identity.CharacterName, p.route.Binding.CharacterName) || state.Identity.Class != expectedClass {
 		return false, ErrGameIdentityUnavailable
 	}
 	if p.transition {

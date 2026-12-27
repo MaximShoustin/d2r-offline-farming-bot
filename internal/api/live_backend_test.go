@@ -1689,9 +1689,12 @@ func TestCompatibilityBlocksInputCommandsAndPublishesStableReason(t *testing.T) 
 		ProcessState: "attached",
 		Compatibility: app.D2RCompatibilitySnapshot{
 			State: app.D2RCompatibilityIncompatible, Reason: app.Phase15ReasonD2RVersionUnsupported,
-			SupportedVersion: "3.2.92777", ExpectedVersion: "3.2.92777", OffsetVersion: "3.2.92777", ActualVersion: "3.3.1",
+			SupportedVersion: "3.2.92777", ExpectedVersion: "3.2.92777", OffsetVersion: "3.2.92777", ActualVersion: "3.4.95032", GameStateMode: "read_only",
 		},
 	})
+	if got := backend.Status().Compatibility.GameStateMode; got != "read_only" {
+		t.Fatalf("game state mode = %q, want read_only", got)
+	}
 	_, commandErr := backend.Command("apply_selection", selectionCommand(t, preview, backend.Status().Generation))
 	var typed *commandError
 	if !errors.As(commandErr, &typed) || typed.code != string(app.Phase15ReasonD2RVersionUnsupported) || called != 0 {

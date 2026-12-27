@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tyniann/d2r-offline-farming-bot/internal/memory"
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/process"
 )
 
@@ -33,6 +34,7 @@ type D2RCompatibilitySnapshot struct {
 	OffsetVersion     string
 	ActualVersion     string
 	PrivilegeMismatch bool
+	GameStateMode     string
 }
 
 type d2rCompatibilityContract struct {
@@ -49,6 +51,7 @@ func (c d2rCompatibilityContract) evaluate(status process.Status) D2RCompatibili
 		OffsetVersion:     strings.TrimSpace(c.offsetVersion),
 		ActualVersion:     strings.TrimSpace(status.FileVersion),
 		PrivilegeMismatch: status.PrivilegeMismatch,
+		GameStateMode:     "unavailable",
 	}
 	if result.SupportedVersion == "" || result.ExpectedVersion == "" || result.OffsetVersion == "" ||
 		result.ExpectedVersion != result.OffsetVersion || result.OffsetVersion != result.SupportedVersion {
@@ -80,9 +83,13 @@ func (c d2rCompatibilityContract) evaluate(status process.Status) D2RCompatibili
 	if result.ActualVersion != result.SupportedVersion || result.ActualVersion != result.ExpectedVersion || result.ActualVersion != result.OffsetVersion {
 		result.State = D2RCompatibilityIncompatible
 		result.Reason = Phase15ReasonD2RVersionUnsupported
+		if memory.SupportsGameFeedProbe(result.ActualVersion) {
+			result.GameStateMode = "read_only"
+		}
 		return result
 	}
 	result.State = D2RCompatibilityCompatible
+	result.GameStateMode = "normal"
 	result.Reason = ""
 	return result
 }

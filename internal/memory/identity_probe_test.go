@@ -48,6 +48,33 @@ func TestReadIdentityProbeUsesKnownPlayerSources(t *testing.T) {
 	}
 }
 
+func TestDiagnosticDifficultyRequiresAgreementAndStableIdentity(t *testing.T) {
+	access, probe, base := setupProbeMock(t)
+	for difficulty := uint8(0); difficulty <= 2; difficulty++ {
+		access.setBytes(base+diagnosticDifficultyPrimary340, []byte{difficulty})
+		access.setBytes(base+diagnosticDifficultyMirror340, []byte{difficulty})
+		identity := IdentityProbe{Valid: true, CharacterName: "Klara", ClassID: 1}
+		probe.readDiagnosticDifficulty(base, &identity)
+		for tick := 1; tick < identityConfirmTicks; tick++ {
+			if got := probe.stabilizeIdentity(identity); got.DifficultyOK {
+				t.Fatalf("difficulty %d exposed before stable identity: %+v", difficulty, got)
+			}
+		}
+		if got := probe.stabilizeIdentity(identity); !got.DifficultyOK || got.Difficulty != difficulty {
+			t.Fatalf("difficulty %d not confirmed: %+v", difficulty, got)
+		}
+	}
+	for _, pair := range [][2]byte{{2, 0}, {3, 3}} {
+		access.setBytes(base+diagnosticDifficultyPrimary340, []byte{pair[0]})
+		access.setBytes(base+diagnosticDifficultyMirror340, []byte{pair[1]})
+		identity := IdentityProbe{Valid: true}
+		probe.readDiagnosticDifficulty(base, &identity)
+		if identity.DifficultyOK {
+			t.Fatalf("invalid pair %v confirmed: %+v", pair, identity)
+		}
+	}
+}
+
 func TestReadIdentityProbeAcceptsWarlockAndRejectsUnknownClass(t *testing.T) {
 	access, probe, _ := setupProbeMock(t)
 	off := testOffsetSet()

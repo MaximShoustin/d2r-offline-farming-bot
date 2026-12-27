@@ -11,6 +11,7 @@ type StatusDTO struct {
 	SchemaVersion  int                `json:"schema_version"`
 	CoreVersion    string             `json:"core_version"`
 	AppVersion     string             `json:"app_version"`
+	AppUpdatedAt   string             `json:"app_updated_at,omitempty"`
 	State          string             `json:"state"`
 	Generation     uint64             `json:"generation"`
 	PendingIntent  string             `json:"pending_intent,omitempty"`
@@ -40,6 +41,8 @@ type RunProgressDTO struct {
 
 // CompatibilityDTO projects the path-free authoritative D2R version gate.
 type CompatibilityDTO struct {
+	// GameStateMode indicates which probe profile the desktop can use.
+	GameStateMode     string `json:"game_state_mode"`
 	State             string `json:"state"`
 	Reason            string `json:"reason,omitempty"`
 	SupportedVersion  string `json:"supported_version"`

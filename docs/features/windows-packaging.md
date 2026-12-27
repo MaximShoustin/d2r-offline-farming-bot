@@ -2,7 +2,7 @@
 
 ## Überblick
 
-Abschnitt 15.11 liefert die bestehende Electron-App und den Go-Core als per-user NSIS-Installer für Windows x64. Ein expliziter Releaseparameter speist Electron-Metadaten, Windows-Dateiversion, Core-Ldflags und Installername. Die lokale Pipeline veröffentlicht ausschließlich einen Installer und seine SHA-256-Datei; es gibt kein CI-Publishing, Code Signing oder Auto-Update. Dieselbe Setup-Datei enthält Deutsch und Englisch.
+Abschnitt 15.11 liefert die bestehende Electron-App und den Go-Core als per-user NSIS-Installer für Windows x64. Ein expliziter Releaseparameter speist Electron-Metadaten, Windows-Dateiversion, Core-Ldflags und Installername. Die lokale Pipeline veröffentlicht ausschließlich einen Installer und seine SHA-256-Datei; es gibt kein CI-Publishing, Code Signing oder Auto-Update. Der Installer verwendet Englisch.
 
 ## Ort im Code
 
@@ -38,7 +38,7 @@ Renderer, Preload und Electron Main liegen im ASAR. Die Paketprüfung verlangt z
 
 ### Installer und Deinstallation
 
-NSIS installiert ohne Maschinenkontext für den aktuellen Benutzer, legt einen Startmenüeintrag an und erzwingt weder Desktopshortcut noch Administratorrechte. Das Produkt besitzt eine feste App-ID und ein Windows-Icon mit 16-, 32-, 48- und 256-Pixel-Kacheln desselben Town-Portal-Zeichens. `installerLanguages` enthält `de_DE` und `en_US`; die früher erzwungene deutsche LCID entfällt. Beim interaktiven Start fragt dieselbe Setup-Datei nach Deutsch oder Englisch. Silent-Installationen überspringen diese Auswahl.
+NSIS installiert ohne Maschinenkontext für den aktuellen Benutzer, legt einen Startmenüeintrag an und erzwingt weder Desktopshortcut noch Administratorrechte. Das Produkt besitzt eine feste App-ID und ein Windows-Icon mit 16-, 32-, 48- und 256-Pixel-Kacheln desselben Town-Portal-Zeichens. `installerLanguages` enthält `en_US`. Das Setup startet ohne Sprachauswahl.
 
 Bei einer Erstinstallation hängt der Installer den festen Anwendungsordner an ein frei gewähltes Stammverzeichnis an. Bei einem Upgrade übernimmt er stattdessen den registrierten Installationsordner unverändert, sofern dort die vorhandene App liegt. Eine benutzerdefinierte Installation wie `D:\d2rbot` wird dadurch direkt aktualisiert und nicht unter `D:\d2rbot\D2ROfflineFarmingBot` dupliziert.
 
@@ -84,7 +84,7 @@ Für eine ausdrücklich angeordnete manuelle Gate-Iteration darf derselbe Builde
 - [Installierter Datenroot und Desktop-Einstellungen](installed-data-root.md)
 - [First Run, Provisionierung und erste Route](first-run-onboarding.md)
 - [Lokales Diagnosepaket und Versionshinweis](diagnostics-and-update-check.md)
-- [Internationalisierung Deutsch und Englisch](internationalization.md)
+- [Englische Benutzeroberfläche](internationalization.md)
 
 ---
 *Zuletzt aktualisiert: 9. September 2026*

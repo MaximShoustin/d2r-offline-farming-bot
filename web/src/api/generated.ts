@@ -1,9 +1,51 @@
 // Code generated from internal/api/schema/openapi.json; DO NOT EDIT.
 
+export interface HarvestRunePreferenceDTO {
+  code: string;
+  name: string;
+  collect: boolean;
+}
+
+export interface HarvestAttemptDTO {
+  number: number;
+  seconds: number;
+  chests: number;
+  keys: number;
+  rings?: number;
+  amulets?: number;
+  small_charms_found?: number;
+  grand_charms_found?: number;
+  runes: Array<string>;
+  deposits: Array<string>;
+  reason?: string;
+  recovered: boolean;
+}
+
+export interface HarvestJobDTO {
+  id: string;
+  title: string;
+  route: string;
+  attempts: number;
+  state: string;
+  countdown_deadline?: string;
+  archived?: boolean;
+  started_at?: string;
+  finished_at?: string;
+  reason?: string;
+  results: Array<HarvestAttemptDTO>;
+}
+
+export interface HarvestJobCreateRequest {
+  route: "lower-kurast";
+  title: string;
+  attempts: number;
+}
+
 export interface StatusDTO {
   schema_version: number;
   core_version: string;
   app_version: string;
+  app_updated_at?: string;
   state: string;
   generation: number;
   lifecycle_phase: string;
@@ -31,6 +73,7 @@ export interface RunProgressDTO {
 }
 
 export interface CompatibilityDTO {
+  game_state_mode?: "unavailable" | "read_only" | "normal";
   state: "not_detected" | "compatible" | "incompatible" | "unreadable";
   reason?: string;
   supported_version: string;
@@ -1043,6 +1086,22 @@ async function sendJSON<T>(path: string, method: string, body: unknown, token = 
 
 export function getStatus(signal?: AbortSignal): Promise<StatusDTO> {
   return getJSON<StatusDTO>("/api/v1/status", signal);
+}
+
+export function getHarvestJobs(signal?: AbortSignal): Promise<HarvestJobDTO[]> {
+  return getJSON<HarvestJobDTO[]>("/api/v1/jobs", signal);
+}
+
+export function createHarvestJob(request: HarvestJobCreateRequest, token: string): Promise<HarvestJobDTO> {
+  return sendJSON<HarvestJobDTO>("/api/v1/jobs", "POST", request, token);
+}
+
+export function controlHarvestJob(id: string, action: "start" | "stop" | "delete", token: string): Promise<void> {
+  return sendJSON<void>("/api/v1/jobs/" + encodeURIComponent(id) + "/" + action, "POST", {}, token);
+}
+
+export function editHarvestJob(id: string, request: HarvestJobCreateRequest, token: string): Promise<HarvestJobDTO> {
+  return sendJSON<HarvestJobDTO>("/api/v1/jobs/" + encodeURIComponent(id) + "/edit", "POST", request, token);
 }
 
 export function getCatalog(signal?: AbortSignal): Promise<CatalogDTO> {

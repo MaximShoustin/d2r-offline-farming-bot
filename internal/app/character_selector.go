@@ -164,7 +164,8 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 			if current.Phase != world.GamePhaseMenu || current.Valid || !rt.Input.Bound() || time.Now().Before(nextCapture) {
 				continue
 			}
-			if err := validateOfflineExitWindow(ctrl); err != nil {
+			win, err := offlineFrontendWindow(ctrl)
+			if err != nil {
 				return image.Rectangle{}, fmt.Errorf("character selection: %w", err)
 			}
 			status := ctrl.Status()
@@ -182,7 +183,7 @@ func (rt *Runtime) navigateOfflineCharacter(ctx context.Context, character, anch
 				nextCapture = time.Now().Add(offlineCharacterSettleDelay)
 				continue
 			}
-			capture, err := ctrl.CaptureClient()
+			capture, err := captureOfflineFrontend(ctrl, win)
 			if err != nil {
 				return image.Rectangle{}, fmt.Errorf("character selection capture: %w", err)
 			}

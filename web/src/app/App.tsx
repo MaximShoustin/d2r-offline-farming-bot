@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleArrowUp, History, LayoutDashboard, Map, Settings, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
+import { Activity, CircleArrowUp, History, LayoutDashboard, Map, Settings, SlidersHorizontal, Wifi, WifiOff } from "lucide-react";
 import {
   applySelection, connectLiveEvents, consumeBootstrapToken,
   previewSelection, resumeQueue, startQueue, validateQueue, type LiveConnectionState,
@@ -7,8 +7,9 @@ import {
 import { getCatalog, getOperatorSettings, getRunAvailabilities, getRouteWorkflow, getStatus, type CatalogDTO, type LiveEvent, type OperatorSettingsDTO, type RouteWorkflowDTO, type RunCatalogEntry, type SelectionPreviewDTO, type StatusDTO } from "../api/generated";
 import "./app.css";
 import { RouteFeature } from "../features/routes/RouteFeature";
+import { ManualRouteCapture } from "../features/routes/components/ManualRouteCapture";
 import { PickitFeature } from "../features/pickit/PickitFeature";
-import { HistoryFeature } from "../features/history/HistoryFeature";
+import { GameStateFeature } from "../features/game-state/GameStateFeature";
 import { SettingsFeature } from "../features/settings/SettingsFeature";
 import { ProvisioningFeature } from "../features/onboarding/ProvisioningFeature";
 import { OnboardingFeature } from "../features/onboarding/OnboardingFeature";
@@ -18,10 +19,10 @@ import { Button, Dialog, PageHeader, StateMessage, StatusBadge } from "./ui";
 import { isRunStartable, queueStartErrorText, selectionErrorText } from "./runReasons";
 import { terminalWorkflowStates } from "../features/routes/routePresentation";
 import { DashboardFeature } from "../features/dashboard/DashboardFeature";
+import { HarvestJobHistory } from "../features/dashboard/HarvestJobs";
 import { SessionSummaryDialog, sessionSummaryFromTransition } from "../features/dashboard/SessionSummaryDialog";
 import { AppSelectionProvider, useAppSelectionState } from "./AppSelectionContext";
 import { CharacterUnlock } from "../features/characters/CharacterUnlock";
-import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useTranslation } from "react-i18next";
 import { presentApiError, presentDifficultyName, presentProblem, presentRunName } from "../i18n/presenters";
 const editableStates = new Set(["idle", "idle_in_game", "stopped_error"]);
@@ -30,6 +31,7 @@ const navigation = [
   { target: "routes", icon: Map },
   { target: "pickit", icon: SlidersHorizontal },
   { target: "history", icon: History },
+  { target: "game-state", icon: Activity },
   { target: "settings", icon: Settings },
 ] as const;
 
@@ -57,13 +59,14 @@ function CoreApp() {
   const [onboardingStep, setOnboardingStep] = useState(() => readOnboardingResumeStep(8));
   const [target, setTarget] = useState<AppTarget>(() => targetFromHash(window.location.hash));
   const [status, setStatus] = useState<StatusDTO | null>(null);
+  const [gameFeedClearedThrough, setGameFeedClearedThrough] = useState(0);
   const [catalog, setCatalog] = useState<CatalogDTO | null>(null);
   const [operatorSettings, setOperatorSettings] = useState<OperatorSettingsDTO | null>(null);
   const [selectionRuns, setSelectionRuns] = useState<RunCatalogEntry[] | null>(null);
   const [routeWorkflow, setRouteWorkflow] = useState<RouteWorkflowDTO | null>(null);
   const [desktopSettings, setDesktopSettings] = useState<DesktopSettingsView | null>(() => window.d2rDesktop?.getDesktopSettings
     ? null
-    : { schema_version: 3, language: "de", autostart: false, onboarding_completed: true });
+    : { schema_version: 3, language: "en", autostart: false, onboarding_completed: true });
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [connection, setConnection] = useState<LiveConnectionState>("connecting");
   const [applying, setApplying] = useState(false);
@@ -75,6 +78,7 @@ function CoreApp() {
   const [queueWarning, setQueueWarning] = useState("");
   const [preview, setPreview] = useState<SelectionPreviewDTO | null>(null);
   const [routeRefreshKey, setRouteRefreshKey] = useState(0);
+  const [routeBrowseCharacter, setRouteBrowseCharacter] = useState("");
   const [pickitRefreshKey, setPickitRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [sessionSummary, setSessionSummary] = useState<{ sessionID: string; durationMs: number } | null>(null);
@@ -135,7 +139,7 @@ function CoreApp() {
       setDesktopSettings(settings);
       if (!settings.onboarding_completed) setOnboardingOpen(true);
     }).catch(() => {
-      if (active) setDesktopSettings({ schema_version: 3, language: "de", autostart: false, onboarding_completed: true });
+      if (active) setDesktopSettings({ schema_version: 3, language: "en", autostart: false, onboarding_completed: true });
     });
     return () => { active = false; };
   }, [t]);
@@ -355,6 +359,14 @@ function CoreApp() {
   const configuredQueue = storedFarmSettings?.queue ?? (status?.queue.default_entries ?? []);
   const compatibilityState = status?.compatibility?.state ?? "not_detected";
   const liveLocked = compatibilityState !== "compatible";
+  const readOnly = status?.compatibility.game_state_mode === "read_only";
+  const manualCapturePID = readOnly && status.compatibility.actual_version === "3.4.95032"
+    && status.d2r.state === "attached" && connection === "connected" ? status.d2r.pid : undefined;
+  const routeCharacter = liveLocked
+    ? catalog?.characters.find((entry) =>
+      entry.name.toLowerCase() === (routeBrowseCharacter || character || desktopSettings?.selected_character || "").toLowerCase()
+    )?.name ?? ""
+    : character;
   const farmReadyBlocked = !!farmCatalogEntry && farmCatalogEntry.selectable && !farmCatalogEntry.farm_ready;
   const inputHandoff = commandPending || (!!status && !editableStates.has(status.state));
   const inputNotReady = !!status && !inputHandoff && (!!status.input.paused || !!status.input.stopped || !status.input.enabled);
@@ -395,15 +407,21 @@ function CoreApp() {
     <AppSelectionProvider value={appSelection}>
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
-          <img src="./portal-mark.png" alt="" width="46" height="46" />
-          <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
-        </a>
+        <div className="sidebar-header">
+          <a className="brand" href="#dashboard" aria-label={t("sidebar.brandDashboard")}>
+            <img src="./portal-mark.png" alt="" width="46" height="46" />
+            <span><strong>D2R Offline</strong><small>Farming Bot</small></span>
+          </a>
+          <div className="sidebar-version">
+            <strong>{t("sidebar.version", { version: status?.app_version ?? "–" })}</strong>
+            {status?.app_updated_at && <time dateTime={status.app_updated_at} title="App last updated">{new Date(status.app_updated_at).toLocaleString(undefined, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time>}
+          </div>
+        </div>
         <nav className="main-navigation" aria-label={t("sidebar.mainNavigation")}>
           {navigation.map(({ target: itemTarget, icon: Icon }) => <a key={itemTarget} href={`#${itemTarget}`} aria-current={target === itemTarget ? "page" : undefined}><Icon aria-hidden="true" size={19} /><span>{t(`navigation.${itemTarget}`)}</span></a>)}
         </nav>
         {/* Auf der Einstellungsseite übernimmt die Charakterleiste Auswahl und Schwierigkeit; der Shell-Kontext entfällt dort. */}
-        {target !== "settings" && <div className="sidebar-context">
+        {!liveLocked && target !== "settings" && <div className="sidebar-context">
           <strong>{t("sidebar.selectedCharacter")}</strong>
           <label>{t("sidebar.character")}<select value={character} onChange={(event) => {
             const next = event.target.value;
@@ -414,15 +432,13 @@ function CoreApp() {
           {!sessionSelectionLocked && confirmedSelection && !draftDiffers && <small className="sidebar-context-confirmed">{t("sidebar.activeInD2R")}</small>}
           {draftDiffers && <small className="sidebar-context-pending">{t("sidebar.notActiveInD2R")}</small>}
         </div>}
-        {!onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
+        {!liveLocked && !onboardingOpen && catalog && status && <CharacterUnlock catalog={catalog} status={status}
           lockedReason={settingsDirty ? t("characters.unlockUnsaved") : selectionLocked || routeWorkflowBusy ? t("characters.unlockSession") : liveLocked || inputNotReady ? t("characters.unlockInput") : ""}
           onChanged={async () => { await refreshAfterCommand(); setUnlockRevision((revision) => revision + 1); }}
           onConfigure={(name) => { selectCharacter(name, storedCharacterSettings(operatorSettings, catalog, name)?.last_difficulty); window.location.hash = "settings"; }} />}
         <div className="sidebar-meta">
-          <LanguageSwitcher />
           <StatusBadge tone={connection === "connected" ? "success" : "danger"} icon={connection === "connected" ? Wifi : WifiOff}>{t(connection === "connected" ? "sidebar.connected" : connection === "connecting" ? "sidebar.connecting" : "sidebar.disconnected")}</StatusBadge>
           {updateAvailable && <a href="#settings" aria-label={t("sidebar.updateAvailableAria")}><StatusBadge tone="warning" icon={CircleArrowUp}>{t("sidebar.updateAvailable")}</StatusBadge></a>}
-          <small>{t("sidebar.version", { version: status?.app_version ?? "–" })}</small>
         </div>
       </aside>
 
@@ -443,7 +459,6 @@ function CoreApp() {
           selectionNeedsApply={selectionNeedsApply}
           needsFirstRoute={needsFirstRoute}
           liveLocked={liveLocked}
-          compatibilityState={compatibilityState}
           selectionRuns={selectionRuns}
           configuredQueue={configuredQueue}
           queueStartLocked={queueStartLocked}
@@ -466,9 +481,13 @@ function CoreApp() {
           onResumeQueue={() => void submitResume()}
         />}
 
-        {target === "routes" && <>{liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
+        {target === "routes" && <>{readOnly ? <p role="status">{t("gameState.routesReadOnly")}</p> : liveLocked && <StateMessage kind="error" title={t("app.routesLockedTitle")}>{t("app.routesLockedDetail")}</StateMessage>}<RouteFeature selectedDifficulty={difficulty} characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={routeCharacter} onSelectedCharacterChange={liveLocked ? setRouteBrowseCharacter : (next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} refreshKey={routeRefreshKey} liveLocked={liveLocked} preferredRecordingRun={routeOpenedFromOnboarding ? preferredRecordingRun : ""} onReturnToOnboarding={routeOpenedFromOnboarding ? returnToOnboarding : undefined} /></>}
+        {target === "routes" && manualCapturePID && routeCharacter.toLowerCase() === "klara" && <ManualRouteCapture key={manualCapturePID} />}
+        {target === "pickit" && readOnly && <p role="status">{t("gameState.pickitReadOnly")}</p>}
         {target === "pickit" && <PickitFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} locked={!!status && !editableStates.has(status.state)} refreshKey={pickitRefreshKey} />}
-        {target === "history" && <><PageHeader eyebrow={t("app.historyEyebrow")} title={t("navigation.history")} description={t("app.historyDescription")} /><HistoryFeature characters={catalog?.characters.map((entry) => entry.name) ?? []} selectedCharacter={character} selectedDifficulty={difficulty} onSelectedCharacterChange={(next) => selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty)} onSelectedDifficultyChange={selectDifficulty} runs={catalog?.runs.map((entry) => entry.run_id) ?? []} refreshKey={historyRefreshKey} /></>}
+        {target === "game-state" && <GameStateFeature status={status} clearedThrough={gameFeedClearedThrough} onClear={setGameFeedClearedThrough} />}
+        {target === "history" && <><PageHeader compact title={t("navigation.history")} /><HarvestJobHistory /></>}
+        {target === "settings" && readOnly && <p role="status">{t("gameState.settingsReadOnly")}</p>}
         {target === "settings" && <><PageHeader compact title={t("navigation.settings")} /><SettingsFeature key={unlockRevision} generation={status?.generation ?? 0} coreState={status?.state ?? ""} status={status} characters={catalog?.characters.map((entry) => entry.slug) ?? []} selectedCharacter={catalog?.characters.find((entry) => entry.name === character)?.slug ?? ""} onSelectedCharacterChange={(slug) => { const next = catalog?.characters.find((entry) => entry.slug === slug)?.name; if (next) selectCharacter(next, storedCharacterSettings(operatorSettings, catalog, next)?.last_difficulty); }} catalog={catalog} runs={catalog?.runs.map((entry) => ({ id: entry.run_id, label: presentRunName(entry.run_id, t), status: entry.status, reasons: entry.reasons, routeCombat: entry.route_combat })) ?? []} events={events} onOpenOnboarding={() => { setOnboardingStep(0); setOnboardingOpen(true); }} onSettingsApplied={() => { void refreshAfterCommand(); }} onHistoryDeleted={() => setHistoryRefreshKey((value) => value + 1)} onDirtyChange={setSettingsDirty} /></>}
         </>}
       </main>

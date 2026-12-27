@@ -1,0 +1,17 @@
+.harvest-jobs { margin-block: 1rem; }
+.harvest-job-list { list-style: none; margin: 0; padding: 0; }
+.harvest-job-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 0; border-top: 1px solid currentColor; }
+.harvest-job-list small { display: block; }
+.harvest-job-dialog { color: inherit; background: var(--surface, #20242b); border: 1px solid currentColor; border-radius: .65rem; width: min(28rem, calc(100vw - 2rem)); }
+.harvest-job-dialog::backdrop { background: #0009; }
+.harvest-job-dialog form, .harvest-job-dialog label { display: grid; gap: .5rem; }
+.harvest-job-dialog form { gap: 1rem; padding: .5rem; }
+.harvest-job-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.harvest-job-menu { position: relative; }
+.harvest-job-menu > button { min-width: 42px; padding: 0; background: transparent; border: 0; font-size: 1.4rem; line-height: 1; }
+.harvest-job-menu > button:hover { color: var(--gold-soft); }
+.harvest-job-menu-items { position: absolute; z-index: 2; inset-inline-end: 0; top: calc(100% + 4px); min-width: 7rem; display: grid; gap: 4px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 8px 20px #0009; }
+.harvest-job-menu-items button { text-align: left; }
+.harvest-job-menu-items button:last-child { color: var(--danger); }
+.harvest-jobs details { padding: .75rem 0; }
+.harvest-jobs summary { cursor: pointer; }

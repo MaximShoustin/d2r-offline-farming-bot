@@ -227,7 +227,8 @@ func (p *ProbeReader) enumerateMonsters(moduleBase uintptr, off OffsetSet, visit
 		if err != nil {
 			return unitWalkContinue, nil
 		}
-		if !IsRuntimeMonsterCandidate(txtFileNo, flag) {
+		isDiagnosticOrmus := off.D2RVersion == "3.4.95032" && txtFileNo == DiagnosticOrmusNPCID
+		if !isDiagnosticOrmus && !IsRuntimeMonsterCandidate(txtFileNo, flag) {
 			return unitWalkContinue, nil
 		}
 

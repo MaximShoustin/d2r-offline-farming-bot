@@ -57,7 +57,7 @@ Feature-first unter `internal/` und `web/src/features/`. Paket-Grenzen strikt ei
 5. **Kein Kommentarrauschen:** Warum und wann erklären; nicht wiederholen, was der Code eindeutig ausdrückt. Kommentare am kleinsten hilfreichen Scope platzieren, nicht zeilenweise kommentieren.
 6. **Syntax und Pflege:** `[Name]` für verlinkte Go-Symbole und `` `backticks` `` für Werte, Config-Keys und Windows-APIs verwenden. Kommentare bei jeder relevanten Verhaltensänderung aktualisieren oder entfernen.
 
-Dokumentation und UI-facing Strings müssen ordentliches Deutsch und Umlaute verwenden.
+Write all new and updated documentation, agent instructions, code comments, and user-facing text in English.
 
 ## Safety & bot behavior
 - **Stop/Pause-Hotkey** und Stuck/Timeout-Recovery früh mitdenken; Tasks müssen abbrechen können.

@@ -272,6 +272,22 @@ func validateOfflineExitWindow(ctrl offlineWindowController) error {
 	return nil
 }
 
+func offlineSaveExitPoint(ctrl offlineWindowController) (int, int, error) {
+	win, ok := ctrl.Window()
+	if !ok {
+		return 0, 0, fmt.Errorf("offline exit: input window not bound")
+	}
+	switch {
+	case win.ClientWidth == offlineExitClientWidth && win.ClientHeight == offlineExitClientHeight:
+		return offlineExitClickX, offlineExitClickY, nil
+	case win.ClientWidth == 1920 && win.ClientHeight == 1080:
+		// Measured from the 3.4.95032 fullscreen pause menu.
+		return 960, 475, nil
+	default:
+		return 0, 0, fmt.Errorf("offline exit requires 1280x720 or 1920x1080, got %dx%d", win.ClientWidth, win.ClientHeight)
+	}
+}
+
 // RunOfflineExitTest performs one isolated Memory-gated Save & Exit from a
 // stable Rogue Encampment state and confirms arrival in the offline menu.
 func (rt *Runtime) RunOfflineExitTest() error {
@@ -320,8 +336,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 	rt.Log.Info("offline exit waiting for authorized state",
 		"mode", mode.String(),
 		"required_area", requiredArea,
-		"required_client_width", offlineExitClientWidth,
-		"required_client_height", offlineExitClientHeight,
+		"supported_client_sizes", []string{"1280x720", "1920x1080"},
 	)
 	for {
 		select {
@@ -352,7 +367,7 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				if escapePresses >= offlineExitQuitMenuAttempts {
 					return fmt.Errorf("offline exit invariant: escape retry budget exhausted")
 				}
-				if err := validateOfflineExitWindow(ctrl); err != nil {
+				if _, _, err := offlineSaveExitPoint(ctrl); err != nil {
 					return err
 				}
 				if err := ctrl.Focus(); err != nil {
@@ -367,13 +382,14 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				if saveClicked {
 					return fmt.Errorf("offline exit invariant: invalid Save & Exit click order")
 				}
-				if err := validateOfflineExitWindow(ctrl); err != nil {
+				x, y, err := offlineSaveExitPoint(ctrl)
+				if err != nil {
 					return err
 				}
 				if err := ctrl.Focus(); err != nil {
 					return fmt.Errorf("offline exit focus before Save & Exit: %w", err)
 				}
-				if err := ctrl.MoveTo(offlineExitClickX, offlineExitClickY); err != nil {
+				if err := ctrl.MoveTo(x, y); err != nil {
 					return fmt.Errorf("offline exit move to Save & Exit: %w", err)
 				}
 				if err := ctrl.Click(input.MouseLeft); err != nil {
@@ -381,8 +397,8 @@ func (rt *Runtime) runOfflineExit(parent context.Context, mode offlineExitMode) 
 				}
 				saveClicked = true
 				rt.Log.Info("offline exit Save & Exit clicked",
-					"client_x", offlineExitClickX,
-					"client_y", offlineExitClickY,
+					"client_x", x,
+					"client_y", y,
 				)
 			}
 			if done {

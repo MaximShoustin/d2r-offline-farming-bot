@@ -28,6 +28,7 @@ type Snapshot struct {
 	StatsSource           string // `base` or `active`, identifying the stat list used for vitals.
 	HP                    uint32
 	MaxHP                 uint32
+	StatedMaxHP           uint32 // Maximum life read from the stat list before normalization.
 	Mana                  uint32
 	MaxMana               uint32
 	Gold                  uint32
@@ -59,6 +60,8 @@ type Snapshot struct {
 
 // ProbeReader resolves the main player via the unit table and reads vital stats.
 type ProbeReader struct {
+	observeSnapshot          func(Snapshot)
+	fixedDiagnosticOffsets   bool
 	reader                   *Reader
 	offsets                  OffsetSet
 	activeOffsets            OffsetSet
@@ -81,6 +84,11 @@ type ProbeReader struct {
 	weaponSetSecondarySkills [2]uint16
 }
 
+// ObserveSnapshots installs a diagnostic observer before the probe is used.
+func (p *ProbeReader) ObserveSnapshots(observer func(Snapshot)) {
+	p.observeSnapshot = observer
+}
+
 const (
 	scanRetryInterval    = 2 * time.Second
 	scanAttemptsPerRound = 3
@@ -101,6 +109,9 @@ func (p *ProbeReader) SetScannedCachePath(path string) {
 }
 
 func (p *ProbeReader) ensureOffsets(moduleBase uintptr) OffsetSet {
+	if p.fixedDiagnosticOffsets {
+		return p.offsets
+	}
 	if p.lastModuleBase != 0 && p.lastModuleBase != moduleBase {
 		p.offsetsResolved = false
 		p.resetMercenaryStability()
@@ -219,7 +230,10 @@ func (p *ProbeReader) offsetsReadable(moduleBase uintptr, off OffsetSet) bool {
 
 // Snapshot reads the current probe state. Invalid snapshots carry a short Reason and Phase.
 // Order: (1) gate + loading UI, (2) player + vitals + area, (3) finalizePhase, (4) entities when Valid && in_game.
-func (p *ProbeReader) Snapshot() Snapshot {
+func (p *ProbeReader) Snapshot() (result Snapshot) {
+	if p.observeSnapshot != nil {
+		defer func() { p.observeSnapshot(result) }()
+	}
 	now := time.Now()
 	p.snapshotGeneration++
 	generation := p.snapshotGeneration
@@ -281,6 +295,7 @@ func (p *ProbeReader) Snapshot() Snapshot {
 		p.resetMercenaryStability()
 		return invalidSnapshotWithUI(now, generation, phase, ReasonStatsUnavailable, ui)
 	}
+	statedMaxHP := vitals.MaxHP
 	vitals = p.normalizeVitalStats(playerPtr, vitals)
 	statsHeader := uintptr(statsListEx) + off.Unit.StatsListBase
 	if statsSource == "active" {
@@ -301,6 +316,7 @@ func (p *ProbeReader) Snapshot() Snapshot {
 		StatsSource:           statsSource,
 		HP:                    vitals.HP,
 		MaxHP:                 vitals.MaxHP,
+		StatedMaxHP:           statedMaxHP,
 		Mana:                  vitals.Mana,
 		MaxMana:               vitals.MaxMana,
 		Gold:                  gold.Carried,
@@ -315,7 +331,11 @@ func (p *ProbeReader) Snapshot() Snapshot {
 
 	// Step 4: entities and hover only when Valid && Phase == in_game.
 	if snap.Valid && snap.Phase == GamePhaseInGame {
-		snap.Identity = p.stabilizeIdentity(p.readIdentityProbe(playerPtr, off))
+		identity := p.readIdentityProbe(playerPtr, off)
+		if identity.Valid && SupportsGameFeedProbe(off.D2RVersion) {
+			p.readDiagnosticDifficulty(moduleBase, &identity)
+		}
+		snap.Identity = p.stabilizeIdentity(identity)
 		p.logIdentityProbe(snap.Identity)
 		p.enrichPlayerSkills(playerPtr, off, &snap)
 		snap.ActiveWeaponSet = p.readActiveWeaponSetFromSkills(snap.PlayerSkills)

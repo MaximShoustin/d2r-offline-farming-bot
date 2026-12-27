@@ -19,7 +19,7 @@ interface D2RDesktopBridge {
   getProvisioningState(): Promise<{ required: boolean; import_selected: boolean; import_label: string }>;
   chooseImportRoot(): Promise<{ selected: boolean; label: string }>;
   provision(request: { mode: "new" | "import" }): Promise<{ schema_version: 1; status: "published" | "existing"; diagnostic_count: number }>;
-  getAppInfo(): Promise<{ app_version: string; platform: string; core_connected: boolean; core_state?: string; core_restart_count: number; lifecycle_state: string }>;
+  getAppInfo(): Promise<{ app_version: string; launch?: { started_at: string; id: string }; platform: string; core_connected: boolean; core_state?: string; core_restart_count: number; lifecycle_state: string }>;
   getUpdateStatus?(): Promise<DesktopUpdateStatus>;
   checkForUpdates?(): Promise<DesktopUpdateStatus>;
   openReleasePage?(): Promise<void>;

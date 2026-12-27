@@ -46,9 +46,18 @@ func (p *ProbeReader) readPhaseInputs(moduleBase uintptr, off OffsetSet) (gateVa
 	gateValue = buf[uiGateIndex]
 	loading = buf[uiLoadingIndex] != 0
 	ui.InventoryOpen = buf[uiInventoryIndex] != 0
+	ui.WaypointOpen = buf[uiWaypointIndex] != 0
+	ui.WaypointOpenKnown = true
+	if SupportsGameFeedProbe(off.D2RVersion) {
+		flag := buf[uiDiagnosticCharacterIndex]
+		ui.CharacterOpenKnown = flag == 0 || flag == 1
+		ui.CharacterOpen = flag == 1
+		flag = buf[uiDiagnosticWaypointIndex]
+		ui.WaypointOpenKnown = flag == 0 || flag == 1
+		ui.WaypointOpen = flag == 1
+	}
 	ui.NPCInteractOpen = buf[uiNPCInteractIndex] != 0
 	ui.NPCShopOpen = buf[uiNPCShopIndex] != 0
-	ui.WaypointOpen = buf[uiWaypointIndex] != 0
 	ui.StashOpen = buf[uiStashIndex] != 0
 	ui.QuitMenuOpen = buf[uiQuitMenuIndex] != 0
 	// Gate 20.0 observed an exact byte truth table (closed=0, open=1).

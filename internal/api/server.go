@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/app"
@@ -44,6 +45,10 @@ type Config struct {
 	Assets  fs.FS
 	Logger  *slog.Logger
 	Events  *telemetry.LivePublisher
+	// GameFeed supplies the desktop's local diagnostic observations.
+	GameFeed *app.GameFeed
+	// HarvestJobs supplies the desktop-only Lower Kurast job service.
+	HarvestJobs *app.HarvestJobs
 }
 
 type routeBackend interface {
@@ -81,14 +86,17 @@ type historyMaintenanceBackend interface {
 
 // Server owns one random loopback listener and its process-local control token.
 type Server struct {
-	backend    Backend
-	logger     *slog.Logger
-	assets     fs.FS
-	events     *telemetry.LivePublisher
-	listener   net.Listener
-	httpServer *http.Server
-	token      string
-	baseURL    string
+	backend     Backend
+	logger      *slog.Logger
+	assets      fs.FS
+	events      *telemetry.LivePublisher
+	gameFeed    *app.GameFeed
+	harvestJobs *app.HarvestJobs
+	workflowMu  sync.Mutex
+	listener    net.Listener
+	httpServer  *http.Server
+	token       string
+	baseURL     string
 }
 
 // New constructs a server without binding a socket.
@@ -109,7 +117,7 @@ func New(config Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{backend: config.Backend, logger: config.Logger, assets: config.Assets, events: config.Events, token: token}, nil
+	return &Server{backend: config.Backend, logger: config.Logger, assets: config.Assets, events: config.Events, gameFeed: config.GameFeed, harvestJobs: config.HarvestJobs, token: token}, nil
 }
 
 // Start binds exclusively to an ephemeral IPv4 loopback port and serves until shutdown.
@@ -157,6 +165,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 	if s == nil || s.httpServer == nil {
 		return nil
 	}
+	if s.harvestJobs != nil {
+		if err := s.harvestJobs.Close(ctx); err != nil {
+			return fmt.Errorf("stop harvest jobs: %w", err)
+		}
+	}
 	if err := s.httpServer.Shutdown(ctx); err != nil {
 		return fmt.Errorf("shutdown local API server: %w", err)
 	}
@@ -166,6 +179,11 @@ func (s *Server) Shutdown(ctx context.Context) error {
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/status", s.handleStatus)
+	mux.HandleFunc("/api/v1/game-feed", s.handleGameFeed)
+	mux.HandleFunc("/api/v1/jobs", s.handleHarvestJobs)
+	mux.HandleFunc("/api/v1/jobs/runes", s.handleHarvestRunePreferences)
+	mux.HandleFunc("/api/v1/jobs/loot", s.handleHarvestRunePreferences)
+	mux.HandleFunc("/api/v1/jobs/{jobID}/{action}", s.handleHarvestJobAction)
 	mux.HandleFunc("/api/v1/catalog", s.handleCatalog)
 	mux.HandleFunc("/api/v1/runs", s.handleRunAvailabilities)
 	mux.HandleFunc("/api/v1/pickit/catalog", s.handlePickitCatalog)
@@ -221,7 +239,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("/api/v1/routes/confirm", s.handleRouteMutationConfirm)
 	mux.HandleFunc("/api/", s.handleUnsupportedAPI)
 	mux.Handle("/", spaHandler(s.assets))
-	return s.security(mux)
+	return s.security(s.serializeHarvestWorkflow(mux))
 }
 
 func (s *Server) characterSetupBackend(w http.ResponseWriter, r *http.Request) (characterSetupBackend, bool) {
@@ -1055,6 +1073,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	status := s.backend.Status()
 	status.SchemaVersion = schemaVersion
 	s.writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleGameFeed(w http.ResponseWriter, r *http.Request) {
+	if !requireMethod(w, r, http.MethodGet, s) {
+		return
+	}
+	if r.Header.Get(controlTokenHeader) != s.token {
+		s.writeError(w, http.StatusUnauthorized, "request_unauthorized", requestIDFrom(r), nil)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, s.gameFeed.View())
 }
 
 func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {

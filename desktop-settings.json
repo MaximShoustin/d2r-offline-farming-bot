@@ -1,0 +1,14 @@
+{
+  "schema_version": 3,
+  "language": "en",
+  "autostart": false,
+  "onboarding_completed": true,
+  "window_bounds": {
+    "x": 197,
+    "y": 0,
+    "width": 1440,
+    "height": 1032
+  },
+  "selected_character": "klara",
+  "selected_difficulty": "hell"
+}

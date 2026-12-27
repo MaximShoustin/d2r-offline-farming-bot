@@ -339,7 +339,7 @@ func (b *LiveBackend) Update(runtime app.UIStatusSnapshot, supervisor app.Superv
 	b.mu.Lock()
 	previous := b.status
 	status := StatusDTO{
-		CoreVersion: previous.CoreVersion, AppVersion: previous.AppVersion, State: string(supervisor.State), Generation: supervisor.Generation,
+		CoreVersion: previous.CoreVersion, AppVersion: previous.AppVersion, AppUpdatedAt: previous.AppUpdatedAt, State: string(supervisor.State), Generation: supervisor.Generation,
 		LifecyclePhase: string(supervisor.State), PendingIntent: string(supervisor.PendingIntent), ActiveRunID: supervisor.ActiveRunID,
 		RunInstanceID: supervisor.RunInstanceID, GameID: supervisor.GameID, RecoveryStep: runtime.RecoveryStep, RunProgress: runProgressDTO(runtime.RunProgress),
 		D2R:           D2RDTO{State: runtime.ProcessState, PID: runtime.PID, WindowBound: runtime.WindowBound, ClientWidth: runtime.ClientWidth, ClientHeight: runtime.ClientHeight},
@@ -921,8 +921,13 @@ func (b *LiveBackend) sessionCommand(name string, request CommandRequest) (Comma
 }
 
 func compatibilityDTO(snapshot app.D2RCompatibilitySnapshot) CompatibilityDTO {
+	mode := snapshot.GameStateMode
+	if mode == "" {
+		mode = "unavailable"
+	}
 	return CompatibilityDTO{
-		State: string(snapshot.State), Reason: string(snapshot.Reason), SupportedVersion: snapshot.SupportedVersion,
+		GameStateMode: mode,
+		State:         string(snapshot.State), Reason: string(snapshot.Reason), SupportedVersion: snapshot.SupportedVersion,
 		ExpectedVersion: snapshot.ExpectedVersion, OffsetVersion: snapshot.OffsetVersion, ActualVersion: snapshot.ActualVersion,
 		PrivilegeMismatch: snapshot.PrivilegeMismatch,
 	}

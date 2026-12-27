@@ -4,7 +4,7 @@ test("Leerlauf bleibt an allen Zielbreiten fokussierbar und ohne horizontalen Ü
   const browserErrors = captureBrowserErrors(page);
   await mockDashboard(page, false);
   await page.goto("/?variant=A&state=active#dashboard");
-  await expect(page.getByRole("heading", { name: "MrBones ist bereit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MrBones is ready" })).toBeVisible();
 
   for (const [width, height] of [[1440, 900], [1100, 700], [900, 760], [760, 800]] as const) {
     await page.setViewportSize({ width, height });
@@ -15,7 +15,7 @@ test("Leerlauf bleibt an allen Zielbreiten fokussierbar und ohne horizontalen Ü
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(250);
-  const period = page.getByRole("button", { name: "30 Tage" });
+  const period = page.getByRole("button", { name: "30 days" });
   await period.focus();
   expect(await period.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
   await page.screenshot({ path: "../.tmp/dashboard-final-1440x900.png", fullPage: true });
@@ -31,16 +31,16 @@ test("aktiver Run bleibt bei reduzierter Bewegung ruhig und verwendet nur Hotkey
   await mockDashboard(page, true);
   await page.setViewportSize({ width: 760, height: 800 });
   await page.goto("/#dashboard");
-  await expect(page.getByLabel("Etappe 6 von 13")).toBeVisible();
-  await expect(page.getByText("Route 1 von 2")).toBeVisible();
-  await expect(page.getByText("Routenausführung 1 von 8")).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Pause nach dieser Route vorgemerkt" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /pausieren|stoppen|Emergency Stop/i })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Jetzt farmen" })).toHaveCount(0);
+  await expect(page.getByLabel("Stage 6 of 13")).toBeVisible();
+  await expect(page.getByText("Route 1 of 2")).toBeVisible();
+  await expect(page.getByText("Route execution 1 of 8")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Pause scheduled after this route" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /pause|stop|Emergency Stop/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Farm now" })).toHaveCount(0);
   for (const [width, height] of [[1440, 900], [1100, 700], [760, 800]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await expect(page.getByLabel("Etappe 6 von 13")).toBeVisible();
+    await expect(page.getByLabel("Stage 6 of 13")).toBeVisible();
     if (width === 1100) await page.screenshot({ path: "../.tmp/dashboard-active-1100x700.png", fullPage: true });
   }
   const layout = await page.evaluate(() => {
@@ -60,16 +60,16 @@ test("Diagramme entsprechen dem Mock ohne Werteliste und mit dunklen Tooltips", 
   await mockDashboard(page, false);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#dashboard");
-  await expect(page.getByRole("heading", { name: "MrBones ist bereit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MrBones is ready" })).toBeVisible();
 
   await expect.soft(page.locator(".dashboard-route-values")).toHaveCount(0);
-  await expect(page.getByRole("img", { name: /Gesicherte Items pro Stunde: Gräfin 56,3/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Secured items per hour: Countess 56\.3/ })).toBeVisible();
 
   await page.locator(".dashboard-route-chart .recharts-rectangle").first().hover();
   const routeTooltip = page.locator(".dashboard-route-chart .recharts-default-tooltip");
   await expect(routeTooltip).toBeVisible();
   expect.soft(await routeTooltip.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(24, 20, 25)");
-  await expect.soft(routeTooltip).toContainText("56,3");
+  await expect.soft(routeTooltip).toContainText("56.3");
   await expect.soft(routeTooltip).not.toContainText("56.312");
   await page.screenshot({ path: "../.tmp/dashboard-route-tooltip-dark.png" });
 

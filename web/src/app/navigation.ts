@@ -1,6 +1,6 @@
-export type AppTarget = "dashboard" | "routes" | "pickit" | "history" | "settings";
+export type AppTarget = "dashboard" | "routes" | "pickit" | "history" | "game-state" | "settings";
 
-export const appTargets: readonly AppTarget[] = ["dashboard", "routes", "pickit", "history", "settings"];
+export const appTargets: readonly AppTarget[] = ["dashboard", "routes", "pickit", "history", "game-state", "settings"];
 
 export function targetFromHash(hash: string): AppTarget {
   const candidate = hash.replace(/^#/, "").toLowerCase();

@@ -68,6 +68,22 @@ export function getStatus(signal?: AbortSignal): Promise<StatusDTO> {
   return getJSON<StatusDTO>("/api/v1/status", signal);
 }
 
+export function getHarvestJobs(signal?: AbortSignal): Promise<HarvestJobDTO[]> {
+  return getJSON<HarvestJobDTO[]>("/api/v1/jobs", signal);
+}
+
+export function createHarvestJob(request: HarvestJobCreateRequest, token: string): Promise<HarvestJobDTO> {
+  return sendJSON<HarvestJobDTO>("/api/v1/jobs", "POST", request, token);
+}
+
+export function controlHarvestJob(id: string, action: "start" | "stop" | "delete", token: string): Promise<void> {
+  return sendJSON<void>("/api/v1/jobs/" + encodeURIComponent(id) + "/" + action, "POST", {}, token);
+}
+
+export function editHarvestJob(id: string, request: HarvestJobCreateRequest, token: string): Promise<HarvestJobDTO> {
+  return sendJSON<HarvestJobDTO>("/api/v1/jobs/" + encodeURIComponent(id) + "/edit", "POST", request, token);
+}
+
 export function getCatalog(signal?: AbortSignal): Promise<CatalogDTO> {
   return getJSON<CatalogDTO>("/api/v1/catalog", signal);
 }

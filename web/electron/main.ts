@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, session, shell, Tray } from "electron";
 import type { MessageBoxOptions, MessageBoxReturnValue } from "electron";
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { access, lstat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,15 +10,16 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { DesktopCoreController } from "./core-controller.js";
 import { provisionDataRoot } from "./core-process.js";
 import { isAllowedIPCSender, isAllowedNavigation, secureWebPreferences, type CoreHandshake, type DesktopCoreReason } from "./core-contract.js";
-import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate, resolveDesktopLanguage, type DesktopSettings } from "./desktop-settings.js";
+import { DesktopSettingsStore, desktopSettingsDefaults, parseDesktopSettingsUpdate, type DesktopSettings } from "./desktop-settings.js";
 import { desktopLifecyclePolicy, desktopNotificationTarget, notificationForTransition, shouldShowDesktopNotification, type DesktopNotificationKind, type StableAppTarget } from "./desktop-lifecycle.js";
-import { desktopDialogText, desktopNotificationText, desktopRecoveryText, desktopTrayText, loadDesktopTranslators, type DesktopTranslator } from "./i18n.js";
+import { desktopDialogText, desktopNotificationText, desktopRecoveryText, desktopTrayText, loadDesktopEnglish, type DesktopTranslator } from "./i18n.js";
 import { clampWindowBounds, clampZoomFactor, DEFAULT_ZOOM_FACTOR, nextZoomFactor, parseZoomDirection, zoomDirectionFromInput, type ZoomDirection } from "./desktop-window.js";
 import { portalMarkPath } from "./portal-icon.js";
 import { checkLatestRelease, githubReleasesURL, type DesktopUpdateStatus } from "./update-check.js";
 import { carryOnboardingStep } from "./onboarding-resume.js";
 
 const moduleDirectory = dirname(fileURLToPath(import.meta.url));
+const launch = { started_at: new Date().toISOString(), id: randomUUID() };
 const argumentsMap = parseArguments(process.argv.slice(1));
 const dataRoot = resolveDataRoot(argumentsMap.get("data-root"));
 app.setName("D2R Offline Farming Bot");
@@ -44,7 +45,7 @@ let zoomTimer: ReturnType<typeof setTimeout> | undefined;
 let desktopSettings = desktopSettingsDefaults();
 let desktopSettingsStore: DesktopSettingsStore;
 let desktopSettingsSave = Promise.resolve(desktopSettings);
-let desktopTranslators: Record<"de" | "en", DesktopTranslator>;
+let desktopEnglish: DesktopTranslator;
 let updateStatus: DesktopUpdateStatus = { status: "unavailable", current_version: app.getVersion(), reason: "update_check_unavailable" };
 let updateCheckPending: Promise<DesktopUpdateStatus> | undefined;
 const portalIcon = nativeImage.createFromPath(portalMarkPath()).resize({ width: 32, height: 32 });
@@ -65,10 +66,10 @@ async function startDesktop(): Promise<void> {
   });
 
   await app.whenReady();
-  desktopSettingsStore = new DesktopSettingsStore(join(dataRoot, "desktop-settings.json"), {}, resolveDesktopLanguage(app.getLocale()));
+  desktopSettingsStore = new DesktopSettingsStore(join(dataRoot, "desktop-settings.json"));
   const loaded = await desktopSettingsStore.load();
   desktopSettings = loaded.settings;
-  desktopTranslators = await loadDesktopTranslators(join(moduleDirectory, "locales"));
+  desktopEnglish = await loadDesktopEnglish(join(moduleDirectory, "locales"));
   desktopSettingsSave = Promise.resolve(desktopSettings);
   applyAutostart(desktopSettings.autostart);
   registerPermissionDeny();
@@ -130,7 +131,6 @@ async function loadRecoveryWindow(reason: DesktopCoreReason, restartCount: numbe
   recoveryURL = pathToFileURL(recoveryFile).toString();
   const recovery = desktopRecoveryText(currentDesktopTranslator(), reason, restartCount);
   await window.loadFile(recoveryFile, { query: {
-    language: desktopSettings.language,
     reason,
     restarts: String(restartCount),
     title: recovery.title,
@@ -239,7 +239,7 @@ function registerDesktopIPC(): void {
   });
   ipcMain.handle("desktop:choose-import-root", async (event) => {
     validateSender(event.senderFrame?.url ?? "");
-    if (!provisioningActive || provisioningPending) throw new Error("Die Importauswahl ist derzeit nicht verfügbar.");
+    if (!provisioningActive || provisioningPending) throw new Error("The import picker is currently unavailable.");
     const result = await dialog.showOpenDialog(mainWindow!, {
       title: currentDesktopTranslator().t("desktop.provisioning.chooseImportRoot"),
       properties: ["openDirectory", "dontAddToRecent"],
@@ -250,9 +250,9 @@ function registerDesktopIPC(): void {
   });
   ipcMain.handle("desktop:provision", async (event, request: unknown) => {
     validateSender(event.senderFrame?.url ?? "");
-    if (!provisioningActive || provisioningPending) throw new Error("Die Datenanlage läuft bereits oder ist abgeschlossen.");
+    if (!provisioningActive || provisioningPending) throw new Error("Data setup is already running or complete.");
     const mode = parseProvisioningMode(request);
-    if (mode === "import" && !selectedImportRoot) throw new Error("Wähle zuerst einen bestehenden Datenroot aus.");
+    if (mode === "import" && !selectedImportRoot) throw new Error("Choose an existing data folder first.");
     provisioningPending = true;
     try {
       // Der Go-Core importiert ausschließlich seine fachlichen Daten. Electron
@@ -289,6 +289,7 @@ function registerDesktopIPC(): void {
     validateSender(event.senderFrame?.url ?? "");
     return {
       app_version: app.getVersion(),
+      launch,
       platform: process.platform,
       core_connected: controller.connected,
       core_state: controller.lastState,
@@ -312,12 +313,12 @@ function registerDesktopIPC(): void {
   ipcMain.handle("desktop:reveal-diagnostic-bundle", async (event, filename: unknown) => {
     validateSender(event.senderFrame?.url ?? "");
     if (typeof filename !== "string" || !/^diagnose-\d{8}T\d{6}Z-[a-f0-9]{8}\.zip$/.test(filename)) {
-      throw new Error("Das Diagnosepaket hat keinen gültigen lokalen Dateinamen.");
+      throw new Error("The diagnostics bundle has an invalid local filename.");
     }
     const path = join(dataRoot, "diagnostics", filename);
     const info = await lstat(path);
     if (!info.isFile() || info.isSymbolicLink()) {
-      throw new Error("Das Diagnosepaket ist keine reguläre lokale Datei.");
+      throw new Error("The diagnostics bundle is not a regular local file.");
     }
     shell.showItemInFolder(path);
   });
@@ -332,15 +333,13 @@ function registerDesktopIPC(): void {
   ipcMain.handle("desktop:update-settings", async (event, request: unknown) => {
     validateSender(event.senderFrame?.url ?? "");
     const update = parseDesktopSettingsUpdate(request);
-    const previousLanguage = desktopSettings.language;
     desktopSettings = await persistDesktopSettings(update);
     applyAutostart(desktopSettings.autostart);
-    if (desktopSettings.language !== previousLanguage) rebuildTray();
     return desktopSettingsView(desktopSettings);
   });
   ipcMain.handle("desktop:restart-core", async (event) => {
     validateSender(event.senderFrame?.url ?? "");
-    if (restartCorePending) throw new Error("Der kontrollierte Core-Neustart läuft bereits.");
+    if (restartCorePending) throw new Error("The Core is already restarting.");
     restartCorePending = true;
     try {
       await controller.restart();
@@ -351,10 +350,10 @@ function registerDesktopIPC(): void {
   ipcMain.handle("desktop:restart-as-administrator", async (event) => {
     validateSender(event.senderFrame?.url ?? "");
     if (!controller.privilegeMismatch) {
-      throw new Error("Ein Privilegienproblem wurde vom Core nicht nachgewiesen.");
+      throw new Error("The Core did not detect a privilege mismatch.");
     }
     if (!desktopLifecyclePolicy(controller.statusSnapshot).canQuit) {
-      throw new Error("Der Administrator-Neustart ist während einer aktiven Session gesperrt.");
+      throw new Error("Restarting as administrator is unavailable during an active session.");
     }
     await controller.shutdown();
     app.releaseSingleInstanceLock();
@@ -475,7 +474,7 @@ function applyAutostart(enabled: boolean): void {
 }
 
 function currentDesktopTranslator(): DesktopTranslator {
-  return desktopTranslators[desktopSettings.language];
+  return desktopEnglish;
 }
 
 function showTranslatedDialog(kind: Parameters<typeof desktopDialogText>[1], type: MessageBoxOptions["type"], overrides: Partial<MessageBoxOptions> = {}): Promise<MessageBoxReturnValue> {
@@ -489,7 +488,7 @@ function showDesktopDialog(options: MessageBoxOptions): Promise<MessageBoxReturn
 }
 
 async function launchElevatedDesktop(): Promise<void> {
-  if (process.platform !== "win32") throw new Error("Der Administrator-Neustart ist nur unter Windows verfügbar.");
+  if (process.platform !== "win32") throw new Error("Restarting as administrator is only available on Windows.");
   const args = app.isPackaged
     ? ["--data-root", dataRoot]
     : [fileURLToPath(import.meta.url), "--data-root", dataRoot];
@@ -509,7 +508,7 @@ function powerShellLiteral(value: string): string {
 
 function validateSender(senderURL: string): void {
   if (!isAllowedIPCSender(senderURL, coreOrigin, recoveryURL, provisioningURL)) {
-    throw new Error("Unerlaubter Desktop-IPC-Sender.");
+    throw new Error("Unauthorized desktop IPC sender.");
   }
 }
 
@@ -542,10 +541,10 @@ function resolveDefaultsRoot(): string {
 }
 
 function parseProvisioningMode(value: unknown): "new" | "import" {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Provisionierung benötigt ein Objekt.");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Data setup requires an object.");
   const record = value as Record<string, unknown>;
   if (Object.keys(record).join(",") !== "mode" || (record.mode !== "new" && record.mode !== "import")) {
-    throw new Error("Unerlaubter Provisionierungsmodus.");
+    throw new Error("Unsupported data setup mode.");
   }
   return record.mode;
 }
@@ -572,11 +571,11 @@ function installCSP(origin: string): void {
 
 function resolveDataRoot(argument: string | undefined): string {
   if (argument) {
-    if (!isAbsolute(argument)) throw new Error("Der Desktop-Datenroot muss absolut sein.");
+    if (!isAbsolute(argument)) throw new Error("The desktop data folder must use an absolute path.");
     return resolve(argument);
   }
   const localAppData = process.env.LOCALAPPDATA;
-  if (!localAppData || !isAbsolute(localAppData)) throw new Error("LOCALAPPDATA ist nicht verfügbar.");
+  if (!localAppData || !isAbsolute(localAppData)) throw new Error("LOCALAPPDATA is unavailable.");
   return join(localAppData, "D2ROfflineFarmingBot");
 }
 

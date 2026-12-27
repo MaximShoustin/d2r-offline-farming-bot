@@ -182,6 +182,12 @@ func (c *Controller) Bound() bool {
 	return c.bound
 }
 
+// Foreground reports whether the bound game window currently has focus.
+func (c *Controller) Foreground() bool {
+	win, bound := c.Window()
+	return bound && c.api.IsForeground(nativeWindow(win.Handle))
+}
+
 // Window returns a copy of the bound window metadata and whether binding is active.
 func (c *Controller) Window() (WindowInfo, bool) {
 	c.mu.Lock()

@@ -41,7 +41,7 @@ Necromancer, Hammerdin und die [Blizzard-Zauberin](docs/features/sorceress-blizz
 - Selbst aufgezeichnete Routen mit Playback gegen das Memory-World-Model
 - Pickit-Profile, Town (Identifizieren, Verkaufen, Stash), Session-Queue und begrenzte Run-Recovery
 - Automatische Verdichtung voller Edelstein-/Schädel-Slots ab normaler Stufe und niedriger Runen von El bis Ort, mit eigener Anzeige in der Session-Übersicht
-- Desktop-UI auf Deutsch und Englisch, plus Windows-Installer
+- Englische Desktop-UI mit Windows-Installer
 
 Auflösung 1280×720. D2R startet der Operator selbst.
 

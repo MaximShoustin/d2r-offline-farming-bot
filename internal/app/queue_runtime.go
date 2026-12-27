@@ -74,6 +74,7 @@ type RuntimeQueueRunner struct {
 	controlMu       sync.RWMutex
 	config          *config.Config
 	publish         func(UIStatusSnapshot)
+	gameFeed        *GameFeed
 	initialInGame   bool
 	gameOpen        bool
 	unitRunID       string
@@ -141,6 +142,11 @@ func NewRuntimeQueueRunner(cfg *config.Config, publish func(UIStatusSnapshot)) (
 	runner := &RuntimeQueueRunner{config: cfg, publish: publish, initialInGame: true, persistEvents: true}
 	runner.newUnit = runner.newRuntimeUnit
 	return runner, nil
+}
+
+// SetGameFeed binds local diagnostics before the supervisor starts any queue worker.
+func (r *RuntimeQueueRunner) SetGameFeed(feed *GameFeed) {
+	r.gameFeed = feed
 }
 
 // SetLoadoutResolver binds the character loadout authority used when a queue session starts.
@@ -456,7 +462,7 @@ func (r *RuntimeQueueRunner) newRuntimeUnit(runID string) (queueRunUnit, error) 
 	cfg.Session = r.config.Session
 	cfg.Session.Enabled = true
 	cfg.Session.Run = runID
-	opts := Options{}
+	opts := Options{GameFeed: r.gameFeed}
 	if r.frozenLoadout != nil {
 		clone := CloneCharacterLoadoutSnapshot(*r.frozenLoadout)
 		opts.Loadout = &clone

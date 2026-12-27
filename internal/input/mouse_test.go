@@ -225,7 +225,7 @@ func TestClickInvalidButton(t *testing.T) {
 	mock := &mockMouseSender{}
 	c := boundMouseController(mock)
 
-	err := c.Click(MouseButton("middle"))
+	err := c.Click(MouseButton("unsupported"))
 	if !errors.Is(err, ErrInvalidMouseButton) {
 		t.Fatalf("Click err = %v, want ErrInvalidMouseButton", err)
 	}
@@ -338,6 +338,8 @@ func TestWinMouseSenderButtonFlags(t *testing.T) {
 		{MouseLeft, true, mouseEventFLeftUp},
 		{MouseRight, false, mouseEventFRightDown},
 		{MouseRight, true, mouseEventFRightUp},
+		{MouseMiddle, false, mouseEventFMiddleDown},
+		{MouseMiddle, true, mouseEventFMiddleUp},
 	}
 	for _, tc := range cases {
 		got, err := mouseButtonFlags(tc.button, tc.release)

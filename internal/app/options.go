@@ -2,6 +2,8 @@ package app
 
 // Options holds CLI/runtime flags that are separate from YAML config.
 type Options struct {
+	// GameFeed collects local desktop probe and input observations when set.
+	GameFeed *GameFeed
 	// Desktop starts the private local API for the Electron parent without automatic session startup.
 	Desktop bool
 	// DesktopHandshakePipe selects the private one-shot Electron parent pipe.

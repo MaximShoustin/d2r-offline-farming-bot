@@ -493,6 +493,14 @@ func (rt *Runtime) runPathingTeleport(
 	}
 	for {
 		cur = rt.World.Current()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		inputStatus := rt.Input.Status()
+		if !cur.Valid || cur.Phase != world.GamePhaseInGame || cur.Area.ID == world.None ||
+			!rt.Input.Bound() || !inputStatus.Enabled || inputStatus.Paused || inputStatus.Stopped {
+			return fmt.Errorf("pathing test teleport: current game state or input is not ready")
+		}
 		before = cur.Player.Position
 		var castErr error
 		clientX, clientY, castErr = mover.TeleportTo(time.Now(), cur.Player, target)
@@ -523,19 +531,34 @@ func (rt *Runtime) runPathingTeleport(
 		"client_y", clientY,
 	)
 
-	// Observe the position change briefly so the operator can verify the landing spot.
+	// A cast alone is not a successful test. Require a valid movement sample
+	// within the configured arrival tolerance, without issuing another cast.
 	observeUntil := time.Now().Add(3 * time.Second)
 	if observeUntil.After(deadline) {
 		observeUntil = deadline
 	}
 	var after world.Position
+	var arrived bool
 	for time.Now().Before(observeUntil) {
 		st, stop, err := rt.pathingTestTick(ctx, state, hotkeyEvents, ticker, cancel)
-		if err != nil || stop {
+		if err != nil {
 			return err
 		}
-		if st.Valid {
-			after = st.Player.Position
+		if stop {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return fmt.Errorf("pathing test teleport: stopped before arrival was confirmed")
+		}
+		inputStatus := rt.Input.Status()
+		if !st.Valid || st.Phase != world.GamePhaseInGame || st.Area.ID != cur.Area.ID ||
+			!rt.Input.Bound() || !inputStatus.Enabled || inputStatus.Paused || inputStatus.Stopped {
+			return fmt.Errorf("pathing test teleport: game state or input became unavailable after cast")
+		}
+		after = st.Player.Position
+		if after != before && world.Distance(after, target) <= pathingCfg.ArrivalDistance {
+			arrived = true
+			break
 		}
 	}
 	rt.Log.Info("pathing test teleport result",
@@ -544,6 +567,9 @@ func (rt *Runtime) runPathingTeleport(
 		"after_x", after.X,
 		"after_y", after.Y,
 	)
+	if !arrived {
+		return fmt.Errorf("pathing test teleport: arrival at %d,%d was not confirmed", target.X, target.Y)
+	}
 	return nil
 }
 

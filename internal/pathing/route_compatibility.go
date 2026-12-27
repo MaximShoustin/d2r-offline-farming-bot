@@ -3,6 +3,7 @@ package pathing
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Tyniann/d2r-offline-farming-bot/internal/world"
 )
@@ -39,7 +40,7 @@ func ValidateRoutePrecheck(route Route, input RoutePrecheckInput) error {
 		return ErrGameIdentityUnavailable
 	}
 	class, ok := parseCharacterClass(route.Binding.CharacterClass)
-	if !ok || input.Identity.CharacterName != route.Binding.CharacterName || input.Identity.Class != class {
+	if !ok || !strings.EqualFold(input.Identity.CharacterName, route.Binding.CharacterName) || input.Identity.Class != class {
 		return fmt.Errorf("%w: active=%s/%s route=%s/%s", ErrRouteCharacterMismatch, input.Identity.CharacterName, input.Identity.Class.String(), route.Binding.CharacterName, route.Binding.CharacterClass)
 	}
 	if input.GameVersion == "" || input.GameVersion != route.Binding.GameVersion {
@@ -76,7 +77,7 @@ func ValidateRouteSegmentStart(route Route, segmentIndex int, identity world.Gam
 		return ErrGameIdentityUnavailable
 	}
 	class, _ := parseCharacterClass(route.Binding.CharacterClass)
-	if identity.CharacterName != route.Binding.CharacterName || identity.Class != class {
+	if !strings.EqualFold(identity.CharacterName, route.Binding.CharacterName) || identity.Class != class {
 		return ErrRouteCharacterMismatch
 	}
 	if gameVersion == "" || gameVersion != route.Binding.GameVersion {

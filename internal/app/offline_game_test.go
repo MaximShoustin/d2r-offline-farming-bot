@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"image"
+	"image/color"
 	"path/filepath"
 	"testing"
 	"time"
@@ -13,10 +14,11 @@ import (
 )
 
 type offlineSelectionMock struct {
-	window input.WindowInfo
-	movedX int
-	movedY int
-	clicks int
+	window  input.WindowInfo
+	capture *image.RGBA
+	movedX  int
+	movedY  int
+	clicks  int
 }
 
 func (m *offlineSelectionMock) Bind(uint32) error                           { return nil }
@@ -47,6 +49,9 @@ func (m *offlineSelectionMock) Stop(string)                      {}
 func (m *offlineSelectionMock) ListenHotkeys(context.Context, chan<- input.HotkeyEvent, chan<- error) {
 }
 func (m *offlineSelectionMock) CaptureClient() (*image.RGBA, error) {
+	if m.capture != nil {
+		return m.capture, nil
+	}
 	return image.NewRGBA(image.Rect(0, 0, 1280, 720)), nil
 }
 
@@ -61,9 +66,37 @@ func TestSelectOfflineDifficulty(t *testing.T) {
 }
 
 func TestSelectOfflineDifficultyRejectsResolution(t *testing.T) {
-	mock := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080}}
+	mock := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1200}}
 	if err := selectOfflineDifficulty(mock, offlineDifficultyHell); err == nil {
 		t.Fatal("expected resolution error")
+	}
+}
+
+func TestFullscreenOfflineDifficultyUsesMeasuredHellPoint(t *testing.T) {
+	mock := &offlineSelectionMock{window: input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080}}
+	if err := selectOfflineDifficulty(mock, offlineDifficultyHell); err != nil {
+		t.Fatal(err)
+	}
+	if mock.movedX != 960 || mock.movedY != 585 || mock.clicks != 1 {
+		t.Fatalf("selection = (%d,%d) clicks=%d, want (960,585) once", mock.movedX, mock.movedY, mock.clicks)
+	}
+}
+
+func TestFullscreenOfflineAnchorRejectsWrongScreen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "dialog.png")
+	expected := color.RGBA{R: 255, A: 255}
+	writeSolidPNG(t, path, 180, 175, expected)
+	anchor := screenAnchor{name: "difficulty_dialog", path: path, rect: image.Rect(550, 245, 730, 420)}
+	ctrl := &offlineSelectionMock{
+		window:  input.WindowInfo{ClientWidth: 1920, ClientHeight: 1080},
+		capture: solidCapture(1920, 1080, color.RGBA{B: 255, A: 255}),
+	}
+	if _, err := verifyOfflineAnchor(ctrl, anchor); err == nil {
+		t.Fatal("wrong fullscreen screen matched the dialog")
+	}
+	fillRect(ctrl.capture, image.Rect(825, 367, 1095, 630), expected)
+	if _, err := verifyOfflineAnchor(ctrl, anchor); err != nil {
+		t.Fatalf("fullscreen dialog did not match: %v", err)
 	}
 }
 
@@ -141,6 +174,49 @@ func TestOfflineStartMachineAcceptsSupportedForeignTownForNormalization(t *testi
 		}
 		if done != (i == offlineExitStableTicks-1) {
 			t.Fatalf("tick %d done = %t", i, done)
+		}
+	}
+}
+
+func TestOfflineStartMachineRequiresKlaraHellAndExpectedMap(t *testing.T) {
+	valid := world.State{
+		Valid: true, Phase: world.GamePhaseInGame, Area: world.LookupArea(world.KurastDocks),
+		Identity: world.GameIdentity{
+			Valid: true, CharacterName: "klara", Class: world.CharacterClassSorceress,
+			Difficulty: 2, DifficultyKnown: true, MapSeed: 466817790, MapSeedKnown: true,
+		},
+	}
+	for _, tc := range []struct {
+		name string
+		edit func(*world.State)
+		fail bool
+	}{
+		{"unknown difficulty", func(s *world.State) { s.Identity.DifficultyKnown = false }, false},
+		{"unknown seed", func(s *world.State) { s.Identity.MapSeedKnown = false }, false},
+		{"wrong character", func(s *world.State) { s.Identity.CharacterName = "KlaraTwo" }, false},
+		{"normal", func(s *world.State) { s.Identity.Difficulty = 0 }, true},
+		{"wrong seed", func(s *world.State) { s.Identity.MapSeed++ }, true},
+		{"wrong town", func(s *world.State) { s.Area = world.LookupArea(world.RogueEncampment) }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			machine := &offlineStartMachine{stage: offlineStartAwaitGame, character: "Klara", stableTicks: offlineExitStableTicks - 1}
+			state := valid
+			tc.edit(&state)
+			action, done, err := machine.tick(time.Now(), state)
+			if action != offlineStartNoAction || done || (err != nil) != tc.fail {
+				t.Fatalf("action=%v done=%v err=%v", action, done, err)
+			}
+			if !tc.fail && machine.stableTicks != 0 {
+				t.Fatal("unverified read retained stable ticks")
+			}
+		})
+	}
+	machine := &offlineStartMachine{stage: offlineStartAwaitGame, character: "Klara"}
+	now := time.Now()
+	for i := 0; i < offlineExitStableTicks; i++ {
+		action, done, err := machine.tick(now.Add(time.Duration(i)*time.Millisecond), valid)
+		if action != offlineStartNoAction || err != nil || done != (i == offlineExitStableTicks-1) {
+			t.Fatalf("tick %d: action=%v done=%v err=%v", i, action, done, err)
 		}
 	}
 }

@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DesktopCoreReason } from "./core-contract.js";
-import type { DesktopLanguage } from "./desktop-settings.js";
 import type { DesktopLifecycleState, DesktopNotificationKind } from "./desktop-lifecycle.js";
 
 export type DesktopTranslationParameter = string | number | boolean;
@@ -90,12 +89,8 @@ const requiredDesktopKeys = [
   "desktop.recovery.reasons.core_shutdown_failed",
 ] as const;
 
-export async function loadDesktopTranslators(directory: string): Promise<Record<DesktopLanguage, DesktopTranslator>> {
-  const [de, en] = await Promise.all([
-    loadDesktopTranslator(join(directory, "de.json")),
-    loadDesktopTranslator(join(directory, "en.json")),
-  ]);
-  return { de, en };
+export async function loadDesktopEnglish(directory: string): Promise<DesktopTranslator> {
+  return loadDesktopTranslator(join(directory, "en.json"));
 }
 
 export function createDesktopTranslator(catalog: unknown, requiredKeys: readonly string[] = []): DesktopTranslator {

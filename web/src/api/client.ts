@@ -1,6 +1,36 @@
 import { ApiError, apiErrorFromResponse, captureCharacterSelection as captureCharacterSelectionGenerated, confirmCharacterSetup as confirmCharacterSetupGenerated, confirmHistoryDeleteAll as confirmHistoryDeleteAllGenerated, createDiagnosticBundle as createDiagnosticBundleGenerated, previewHistoryDeleteAll as previewHistoryDeleteAllGenerated, resetOperatorSettings as resetOperatorSettingsGenerated, updateOperatorSettings as updateOperatorSettingsGenerated, type CharacterSelectionCaptureRequest, type CharacterSetupConfirmRequest, type CharacterSetupPreviewDTO, type CommandResponse, type DiagnosticBundleDTO, type DiagnosticBundleRequest, type HistoryDeleteConfirmRequest, type HistoryDeletePreviewDTO, type HistoryDeleteResultDTO, type OperatorSettingsChangeDTO, type OperatorSettingsMutationRequest, type OperatorSettingsResetRequest, type PickitAssignmentUpdateRequest, type PickitAssignmentsDTO, type PickitCreateRequest, type PickitDeleteRequest, type PickitDeleteResultDTO, type PickitDuplicateRequest, type PickitProfileDTO, type PickitUpdateRequest, type QueueValidationDTO, type RouteMutationPreviewDTO, type RouteWorkflowDTO, type SelectionPreviewDTO } from "./generated";
 
+import { controlHarvestJob, createHarvestJob, editHarvestJob } from "./generated";
+
 let controlToken = "";
+
+export type HarvestRunePreference = import("./generated").HarvestRunePreferenceDTO;
+
+export async function getHarvestRunePreferences(signal: AbortSignal, category: "runes" | "loot" = "runes"): Promise<HarvestRunePreference[]> {
+  const response = await fetch(`/api/v1/jobs/${category}`, { signal });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+  return response.json();
+}
+
+export async function saveHarvestRunePreference(code: string, collect: boolean, category: "runes" | "loot" = "runes"): Promise<void> {
+  await ensureControlToken();
+  const response = await fetch(`/api/v1/jobs/${category}`, {
+    method: "POST",
+    headers: controlHeaders(),
+    body: JSON.stringify({ code, collect }),
+  });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+}
+
+export async function saveHarvestJob(title: string, attempts: number, id?: string) {
+  const request = { route: "lower-kurast" as const, title, attempts };
+  const token = await ensureControlToken();
+  return id ? editHarvestJob(id, request, token) : createHarvestJob(request, token);
+}
+
+export async function changeHarvestJob(id: string, action: "start" | "stop" | "delete") {
+  return controlHarvestJob(id, action, await ensureControlToken());
+}
 
 export function consumeBootstrapToken(location: Location = window.location): string {
   const params = new URLSearchParams(location.hash.slice(1));
@@ -24,6 +54,25 @@ async function ensureControlToken(): Promise<string> {
 
 export function controlHeaders(): HeadersInit {
   return { "Content-Type": "application/json", "X-D2RBot-Control-Token": controlToken };
+}
+
+export interface GameFeed {
+  snapshot: Record<string, unknown> | null;
+  rune_stash?: { read_at: string; runes: Array<{ name: string; count: number }> };
+  events: Array<{ sequence: number; at: string; source: string; action: string; data: unknown; error?: string }>;
+}
+
+export function gameFeedDifficulty(snapshot: GameFeed["snapshot"]): string {
+  const identity = snapshot?.Identity as { DifficultyOK?: boolean; Difficulty?: number } | undefined;
+  if (snapshot?.Valid !== true || identity?.DifficultyOK !== true || typeof identity.Difficulty !== "number") return "";
+  return ["normal", "nightmare", "hell"][identity.Difficulty] ?? "";
+}
+
+export async function getGameFeed(signal: AbortSignal): Promise<GameFeed> {
+  await ensureControlToken();
+  const response = await fetch("/api/v1/game-feed", { headers: controlHeaders(), signal });
+  if (!response.ok) throw await apiErrorFromResponse(response);
+  return response.json() as Promise<GameFeed>;
 }
 
 export async function previewSelection(character: string, difficulty: string, catalogRevision: number): Promise<SelectionPreviewDTO> {

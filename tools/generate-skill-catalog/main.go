@@ -85,10 +85,12 @@ func generateCatalog(version, src, out string) error {
 }
 
 func validateSourceVersion(version string) error {
-	if strings.TrimSpace(version) != supportedSourceVersion {
-		return fmt.Errorf("source version %q is unsupported; want %s", version, supportedSourceVersion)
+	switch strings.TrimSpace(version) {
+	case supportedSourceVersion, "3.4.95032":
+		return nil
+	default:
+		return fmt.Errorf("source version %q is unsupported; want %s or 3.4.95032", version, supportedSourceVersion)
 	}
-	return nil
 }
 
 func readSkillRows(path string) ([]skillRow, error) {
